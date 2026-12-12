@@ -235,12 +235,41 @@
     return viewMarket();
   }
 
+  const LOGO = `<svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
+    <defs><linearGradient id="slgg" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#c9963f"/><stop offset="1" stop-color="#f2d59a"/></linearGradient></defs>
+    <rect x="1" y="1" width="62" height="62" rx="15" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.14)"/>
+    <path d="M12 43 L23 31 L31 37 L45 19" fill="none" stroke="url(#slgg)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="45" cy="19" r="3.4" fill="#f2d59a"/>
+    <rect x="17" y="45" width="4" height="6" rx="1.4" fill="#4c8dff"/>
+    <rect x="27" y="42" width="4" height="9" rx="1.4" fill="#4c8dff" opacity=".7"/>
+    <rect x="37" y="39" width="4" height="12" rx="1.4" fill="#4c8dff" opacity=".45"/>
+  </svg>`;
+
+  function sidebarHTML(active) {
+    const nav = [
+      { k: 'market', n: '行情', i: 'bars' },
+      { k: 'watch', n: '自选与持仓', i: 'star' },
+      { k: 'know', n: '知识库', i: 'book' },
+      { k: 'me', n: '我的', i: 'user' }
+    ];
+    return `<div class="sb-brand"><span class="sb-logo">${LOGO}</span>
+        <div><div class="sb-name">老胡知识库</div><div class="sb-sub">个人股票研究</div></div></div>
+      ${nav.map(t => `<div class="sb-item ${active === t.k ? 'on' : ''}" data-act="go" data-to="${t.k}" role="button">
+        <span class="sb-ico">${ic(t.i, 20)}</span><span>${t.n}</span></div>`).join('')}
+      <div class="sb-item" data-act="aiChat" role="button"><span class="sb-ico">${ic('flame', 20)}</span><span>AI 研究助手</span></div>
+      <div class="sb-item" data-act="search" role="button"><span class="sb-ico">${ic('search', 20)}</span><span>搜索标的</span></div>
+      <div class="sb-foot">v${VER} · 数据来自东方财富<br>仅供个人研究，不构成投资建议</div>`;
+  }
+
   function paint(html, activeTab, hideTab) {
     document.getElementById('app').innerHTML = html;
     const tb = document.getElementById('tabbar');
     if (hideTab) { tb.hidden = true; tb.innerHTML = ''; }
     else { tb.hidden = false; tb.innerHTML = tabbar(activeTab); }
     document.body.classList.toggle('no-tab', !!hideTab);
+    const sb = document.getElementById('sidebar');
+    if (sb) sb.innerHTML = sidebarHTML(activeTab);
     let fab = document.getElementById('aiFab');
     if (!fab) {
       fab = document.createElement('button');
@@ -259,12 +288,12 @@
   async function viewMarket() {
     const gen = S.gen;
     paint(
-      topbar('老胡知识库', {
+      topbar('行情总览', {
         sub: `<span>行情 · 财务 · 资金流</span><span class="sp"></span><span data-live="mktTime" class="dim3"></span>`,
         right: `<button class="tb-btn" data-act="search">${ic('search', 19)}</button><button class="tb-btn" data-act="refresh">${ic('refresh', 19)}</button>`
       }) +
-      `<div class="view">
-        <div class="sect">
+      `<div class="view market-grid">
+        <div class="sect g-span">
           <div class="seg mb8" data-act="idxTab">
             <button class="${S.idxTab === 'cn' ? 'on' : ''}" data-t="cn">A 股</button>
             <button class="${S.idxTab === 'ap' ? 'on' : ''}" data-t="ap">亚太 · 港</button>
@@ -272,7 +301,7 @@
           </div>
           <div class="idx-rail" id="idxRail">${[1, 2, 3].map(() => `<div class="idx"><div class="skel skel-line" style="width:60px"></div><div class="skel" style="height:19px;width:78px;margin:6px 0"></div><div class="skel skel-line" style="width:44px;margin:0"></div></div>`).join('')}</div>
         </div>
-        <div class="card mb12" id="breadthBox">${skelList(1)}</div>
+        <div class="card mb12 g-span" id="breadthBox">${skelList(1)}</div>
         <div class="sect">
           <div class="sect-hd"><div class="sect-t">市场榜单</div><div class="sect-x" data-act="go" data-to="watch">我的自选 ${ic('right', 13)}</div></div>
           <div class="seg sm mb8" data-act="rankTab" id="rankSeg">
@@ -284,7 +313,7 @@
           <div class="sect-hd"><div class="sect-t">行业板块</div><div class="sect-x">按涨幅排序</div></div>
           <div class="card" id="boardBox" style="padding:4px 12px">${skelList(2)}</div>
         </div>
-        <div class="sect">
+        <div class="sect g-span">
           <div class="sect-hd"><div class="sect-t">市场要闻</div><div class="sect-x">东方财富</div></div>
           <div id="newsBox">${skelList(2)}</div>
         </div>

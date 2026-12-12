@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>老胡知识库 · 个人股票研究库</title>
 <meta name="description" content="个人股票研究与知识库：A股·港股·美股行情、财务、资金流深度分析与历史/经济/文化知识库">
-<meta name="theme-color" content="#07090d">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#06080d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eceff5" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,9 +16,30 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
 <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./css/app.css?v=4">
+<link rel="stylesheet" href="./css/app.css?v=5">
+<script>
+/* 主题与字号在首帧前确定，避免闪烁：深/浅色跟随系统（系统按时间自动切换后这里同步跟随） */
+(function () {
+  var root = document.documentElement;
+  try {
+    var mq = window.matchMedia('(prefers-color-scheme: light)');
+    var apply = function (light) { root.setAttribute('data-theme', light ? 'light' : 'dark'); };
+    apply(mq.matches);
+    if (mq.addEventListener) mq.addEventListener('change', function (e) { apply(e.matches); });
+    else if (mq.addListener) mq.addListener(function (e) { apply(e.matches); });
+  } catch (e) { root.setAttribute('data-theme', 'dark'); }
+  try {
+    var raw = localStorage.getItem('gyk.store.v1');
+    var st = raw ? JSON.parse(raw) : null;
+    var fs = st && st.set ? st.set.fs : 'lg';
+    if (fs !== 'sm') root.classList.add('fs-lg');
+  } catch (e) { root.classList.add('fs-lg'); }
+})();
+</script>
 </head>
 <body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
 <div id="boot" class="boot">
   <div class="boot-logo">
     <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
@@ -36,16 +59,20 @@
   <div class="boot-sub">个人股票研究与知识库</div>
 </div>
 
-<div id="app" hidden></div>
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="主导航"></aside>
+  <div id="app" hidden></div>
+</div>
+
 <div id="tabbar" class="tabbar" hidden></div>
 <div id="sheet" class="sheet-wrap" hidden></div>
 <div id="toast" class="toast"></div>
 
-<script src="./js/api.js?v=4"></script>
-<script src="./js/charts.js?v=4"></script>
-<script src="./js/data-history.js?v=4"></script>
-<script src="./js/data-economy.js?v=4"></script>
-<script src="./js/data-culture.js?v=4"></script>
-<script src="./js/app.js?v=4"></script>
+<script src="./js/api.js?v=5"></script>
+<script src="./js/charts.js?v=5"></script>
+<script src="./js/data-history.js?v=5"></script>
+<script src="./js/data-economy.js?v=5"></script>
+<script src="./js/data-culture.js?v=5"></script>
+<script src="./js/app.js?v=5"></script>
 </body>
 </html>

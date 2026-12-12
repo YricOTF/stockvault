@@ -1,17 +1,17 @@
 /* 老胡知识库 service worker
    策略：同源静态资源「网络优先，失败回落缓存」——保证更新即时生效，同时离线仍可打开。
    行情接口（跨域 JSONP）完全交给网络，不经过缓存。 */
-const V = 'v4';
+const V = 'v5';
 const SHELL = [
   './',
   './index.html',
-  './css/app.css?v=4',
-  './js/api.js?v=4',
-  './js/charts.js?v=4',
-  './js/data-history.js?v=4',
-  './js/data-economy.js?v=4',
-  './js/data-culture.js?v=4',
-  './js/app.js?v=4',
+  './css/app.css?v=5',
+  './js/api.js?v=5',
+  './js/charts.js?v=5',
+  './js/data-history.js?v=5',
+  './js/data-economy.js?v=5',
+  './js/data-culture.js?v=5',
+  './js/app.js?v=5',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png'
