@@ -10,6 +10,7 @@
   /* ---------------- 图标 ---------------- */
   const ICONS = {
     bars: '<path d="M5 20V10M10 20V4M15 20v-7M20 20V7"/>',
+    home: '<path d="M4 11.2L12 4.5l8 6.7"/><path d="M6.2 9.6V19a.9.9 0 00.9.9h9.8a.9.9 0 00.9-.9V9.6"/><path d="M10.2 19.9v-5.2h3.6v5.2"/>',
     star: '<path d="M12 3.5l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17.3l-5.38 2.85 1.03-6L3.3 9.9l6-.9z"/>',
     starOn: '<path d="M12 3.5l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17.3l-5.38 2.85 1.03-6L3.3 9.9l6-.9z" fill="currentColor"/>',
     book: '<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5V5.5z"/><path d="M20 18v3H6.5A2.5 2.5 0 014 18.5"/>',
@@ -73,9 +74,9 @@
     { id: 'culture', name: '文化', sub: '大师思想 · 行为金融', icon: 'book' }
   ];
   const KB = {
-    history: window.KB_HISTORY || [],
-    economy: window.KB_ECONOMY || [],
-    culture: window.KB_CULTURE || []
+    history: (window.KB_HISTORY || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'history')),
+    economy: (window.KB_ECONOMY || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'economy')),
+    culture: (window.KB_CULTURE || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'culture'))
   };
   const KB_ALL = [].concat(KB.history, KB.economy, KB.culture);
   const KB_MAP = {};
@@ -172,6 +173,7 @@
   }
   function tabbar(active) {
     const tabs = [
+      { k: 'home', n: '首页', i: 'home' },
       { k: 'market', n: '行情', i: 'bars' },
       { k: 'watch', n: '自选', i: 'star' },
       { k: 'know', n: '知识', i: 'book' },
@@ -222,6 +224,7 @@
 
     const sub = r.seg === 's' || r.seg === 'article' || r.seg === 'notes' || r.seg === 'note' || (r.seg === 'know' && r.parts[1]);
     if (r.seg === 'market') return viewMarket();
+    if (r.seg === 'home') return viewHome();
     if (r.seg === 'watch') return viewWatch();
     if (r.seg === 'know') {
       if (r.parts[1]) return viewSection(r.parts[1]);
@@ -248,6 +251,7 @@
 
   function sidebarHTML(active) {
     const nav = [
+      { k: 'home', n: '首页', i: 'home' },
       { k: 'market', n: '行情', i: 'bars' },
       { k: 'watch', n: '自选与持仓', i: 'star' },
       { k: 'know', n: '知识库', i: 'book' },
@@ -280,6 +284,222 @@
       document.body.appendChild(fab);
     }
     fab.innerHTML = `${ic('flame', 24)}<i class="spark"></i>`;
+  }
+
+  /* ============================================================
+     首页：关注公司动向 + 推荐阅读
+     ============================================================ */
+  const REC_WHY = { watch: '关注标的', ind: '与关注行业相关', favsec: '你常读的板块', fresh: '补充盲区（换换口味）', new: '未读' };
+
+  function greeting() {
+    const h = new Date().getHours();
+    if (h < 6) return '夜深了';
+    if (h < 11) return '早上好';
+    if (h < 13) return '中午好';
+    if (h < 18) return '下午好';
+    return '晚上好';
+  }
+  function marketStatus() {
+    const d = new Date();
+    const wd = d.getDay();
+    if (wd === 0 || wd === 6) return '周末休市';
+    const m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 555 && m <= 690) return '交易中（上午）';
+    if (m >= 780 && m <= 900) return '交易中（下午）';
+    if (m < 555) return '开盘前';
+    return '已收盘';
+  }
+
+  // 轻量推荐：可解释、带反茧房配额
+  function recommend(limit) {
+    limit = limit || 3;
+    const read = Store.d.art || {};
+    const favs = new Set(Store.d.fav || []);
+    const watchCodes = new Set((Store.d.watch || []).map(w => w.code));
+    const inds = S.homeInds || new Set();
+    const readIds = Object.keys(read);
+    const secCount = {};
+    readIds.forEach(id => { const a = KB_MAP[id]; if (a) secCount[a.sec] = (secCount[a.sec] || 0) + 1; });
+    const total = readIds.length || 1;
+
+    const scored = KB_ALL.map(a => {
+      let s = Math.random() * 1.3;   // 探索抖动：避免每次都一样
+      let why = 'new';
+      if (a.stocks && a.stocks.some(x => watchCodes.has(x.code))) { s += 5; why = 'watch'; }
+      else if (a.ind && a.ind.some(i => inds.has(i))) { s += 3.4; why = 'ind'; }
+      else if ((secCount[a.sec] || 0) / total > 0.4) { s -= 2.6; }          // 茧房抑制
+      if (read[a.id]) s -= 6;
+      if (favs.has(a.id)) s += 1.4;
+      return { a, s, why };
+    }).sort((x, y) => y.s - x.s);
+
+    const out = [];
+    // 前 limit-1 条按分数取（去重板块，避免全是一个板块）
+    const usedSec = {};
+    for (const it of scored) {
+      if (out.length >= limit - 1) break;
+      if ((usedSec[it.a.sec] || 0) >= 2) continue;
+      usedSec[it.a.sec] = (usedSec[it.a.sec] || 0) + 1;
+      out.push(it);
+    }
+    // 强制 1 条"补充盲区"：读得最少的板块里随机一条
+    const secs = ['history', 'economy', 'culture'];
+    secs.sort((x, y) => (secCount[x] || 0) - (secCount[y] || 0));
+    const blindSec = secs[0];
+    const blindPool = KB[blindSec].filter(a => !read[a.id] && !out.some(o => o.a.id === a.id));
+    if (blindPool.length) {
+      const pick = blindPool[Math.floor(Math.random() * blindPool.length)];
+      out.push({ a: pick, s: 0, why: 'fresh' });
+    }
+    return out;
+  }
+
+  async function viewHome() {
+    const gen = S.gen;
+    const d = new Date();
+    const dateStr = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · 周' + '日一二三四五六'[d.getDay()];
+    const wcount = (Store.d.watch || []).length;
+    const readCount = Object.keys(Store.d.art || {}).length;
+    paint(topbar('老胡知识库', {
+      sub: `<span>个人研究主页</span><span class="sp"></span><span class="dim3">${esc(marketStatus())}</span>`,
+      right: `<button class="tb-btn" data-act="search">${ic('search', 19)}</button><button class="tb-btn" data-act="refresh">${ic('refresh', 19)}</button>`
+    }) + `<div class="view home-grid">
+        <div class="home-hero g-span">
+          <div class="hh-date">${esc(dateStr)}</div>
+          <div class="hh-title">${greeting()}，<span>老胡</span></div>
+          <div class="hh-sub">今天先看你自己关注的公司有没有动静，再换几篇没读过的内容。</div>
+          <div class="hh-stats">
+            <span class="hh-pill">关注 <b>${wcount}</b> 家</span>
+            <span class="hh-pill">已读 <b>${readCount}</b> 篇</span>
+            <span class="hh-pill">知识库 <b>${KB_ALL.length}</b> 篇</span>
+          </div>
+        </div>
+
+        <div class="sect g-span">
+          <div class="idx-rail" id="homeIdx">${[1, 2, 3].map(() => `<div class="idx"><div class="skel skel-line" style="width:60px"></div><div class="skel" style="height:20px;width:80px;margin:6px 0"></div><div class="skel skel-line" style="width:46px;margin:0"></div></div>`).join('')}</div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-hd"><div class="sect-t">我的关注 · 最新动向</div>
+            <div class="sect-x" data-act="go" data-to="watch">全部自选 ${ic('right', 13)}</div></div>
+          <div id="feedBox">${skelList(3)}</div>
+        </div>
+
+        <div class="sect">
+          <div class="sect-hd"><div class="sect-t">为你推荐</div><div class="sect-x">按阅读记录挑选</div></div>
+          <div id="recBox"></div>
+        </div>
+
+        <div class="sect g-span">
+          <div class="sect-hd"><div class="sect-t">市场要闻</div><div class="sect-x">东方财富</div></div>
+          <div id="homeNews">${skelList(2)}</div>
+        </div>
+      </div>`, 'home');
+
+    loadHomeIdx(gen);
+    loadFeed(gen);
+    renderRecs();
+    loadHomeNews(gen);
+    if (Store.d.set.auto) S.timers.push(setInterval(() => {
+      if (!document.hidden && parseHash().seg === 'home') { loadHomeIdx(gen); loadFeed(gen, true); }
+    }, 30000));
+  }
+
+  async function loadHomeIdx(gen) {
+    try {
+      const g = IDX_GROUPS.cn.slice(0, 4);
+      const list = await api.quotes(g.map(x => x.s));
+      if (gen !== S.gen) return;
+      const box = $('#homeIdx'); if (!box) return;
+      const byId = {}; list.forEach(q => { byId[q.secid] = q; });
+      box.innerHTML = g.map(x => {
+        const q = byId[x.s] || {}; const c = F.cls(q.pct);
+        return `<div class="idx ${c}"><div class="idx-n">${esc(x.n)}</div>
+          <div class="idx-p ${c} num">${q.price == null ? '—' : q.price.toFixed(2)}</div>
+          <div class="idx-c ${c} num"><span>${F.chg(q.chg)}</span><span>${F.pct(q.pct)}</span></div></div>`;
+      }).join('');
+    } catch (e) { }
+  }
+
+  async function loadFeed(gen, silent) {
+    const box = $('#feedBox'); if (!box) return;
+    const w = (Store.d.watch || []).slice(0, 5);
+    if (!w.length) {
+      box.innerHTML = `<div class="feed"><div style="padding:18px 16px">
+          <div class="fs13 dim" style="line-height:1.7">还没有关注任何公司。关注后，这里会自动显示它们的价格变化与最新公告。</div>
+          <div class="row mt12" style="flex-wrap:wrap;gap:8px">
+            ${HOT.slice(0, 5).map(h => `<button class="chip" data-act="addHot" data-s="${h.secid}" data-n="${esc(h.name)}" data-c="${h.code}">+ ${esc(h.name)}</button>`).join('')}
+          </div></div></div>`;
+      return;
+    }
+    try {
+      const qs = await api.quotes(w.map(x => x.secid));
+      if (gen !== S.gen) return;
+      const byId = {}; qs.forEach(q => { byId[q.secid] = q; });
+      // 行业标签（用于推荐）+ 最新公告（取前 4 只，减少请求）
+      const inds = new Set();
+      const annMap = {};
+      await Promise.all(w.slice(0, 4).map(async x => {
+        try {
+          const q = await api.quote(x.secid);
+          if (q && q.industry) String(q.industry).split(/[、,，/]/).forEach(t => inds.add(t.trim()));
+        } catch (e) { }
+        try {
+          const a = await api.anns(x.code);
+          if (a && a.length) annMap[x.secid] = a[0];
+        } catch (e) { }
+      }));
+      S.homeInds = inds;
+      if (gen !== S.gen) return;
+      box.innerHTML = `<div class="feed">${w.map(x => {
+        const q = byId[x.secid] || {}; const c = F.cls(q.pct);
+        const an = annMap[x.secid];
+        const move = an
+          ? `<span class="fr-tag">公告</span>${esc(String(an.title || '').replace(/^[^:：]*[:：]/, '').slice(0, 46))}<span class="dim3"> · ${esc(an.date)}</span>`
+          : `<span class="dim3">暂无新公告</span> · 成交 ${F.amt(q.amount)}`;
+        return `<div class="feed-row" data-act="stock" data-s="${x.secid}" data-n="${esc(x.name)}" data-c="${esc(x.code)}">
+          <div class="fr-left">
+            <div class="fr-name">${esc(q.name || x.name)} ${mkTag(x.mk || GY.marketOf(x.secid))}</div>
+            <div class="fr-move">${move}</div>
+          </div>
+          <div class="fr-right"><div class="fr-px ${c}">${q.price == null ? '—' : q.price.toFixed(2)}</div>
+            <div class="fr-pc ${c}">${F.pct(q.pct)}</div></div>
+        </div>`;
+      }).join('')}</div>`;
+      if (!silent) renderRecs();
+    } catch (e) {
+      if (gen === S.gen) box.innerHTML = `<div class="feed"><div style="padding:16px" class="fs12 dim3">关注数据加载失败，稍后重试</div></div>`;
+    }
+  }
+
+  function renderRecs() {
+    const box = $('#recBox'); if (!box) return;
+    const list = recommend(3);
+    if (!list.length) { box.innerHTML = emptyBox('知识库已全部读完', '厉害，可以去"知识"里重读经典'); return; }
+    box.innerHTML = list.map((it, i) => {
+      const a = it.a;
+      const whyCls = it.why === 'fresh' ? 'explore' : (it.why === 'ind' || it.why === 'watch') ? 'ind' : '';
+      return `<div class="rec" data-act="article" data-id="${a.id}">
+        <div class="rec-idx">${i + 1}</div>
+        <div class="rec-body">
+          <div class="rec-t">${esc(a.t)}</div>
+          <div class="rec-b">${esc(a.brief)}</div>
+          <span class="rec-why ${whyCls}">${REC_WHY[it.why] || '推荐'} · ${(SECS.find(s => s.id === a.sec) || {}).name || ''}</span>
+        </div>
+      </div>`;
+    }).join('') + `<div class="fs11 dim3" style="padding:2px 4px 0;line-height:1.6">推荐只依据你的关注与阅读记录，并强制保留一条"补充盲区"，避免越读越窄。</div>`;
+  }
+
+  async function loadHomeNews(gen) {
+    try {
+      const list = await api.marketNews(345);
+      if (gen !== S.gen) return;
+      const box = $('#homeNews'); if (!box) return;
+      box.innerHTML = list.slice(0, 5).map(a => `<a class="li" href="${esc(a.url)}" target="_blank" rel="noopener">
+        <div style="flex:1;min-width:0"><div class="li-t" style="font-size:14px;line-height:1.5">${esc(a.title)}</div>
+        <div class="li-s mt4">${esc(a.media || '')} · ${esc(String(a.date || '').slice(5, 16))}</div></div>
+        <div class="li-arrow">${ic('ext', 15)}</div></a>`).join('');
+    } catch (e) { }
   }
 
   /* ============================================================
@@ -507,7 +727,7 @@
     const ps = Store.d.pos;
     if (!ps.length) {
       body.innerHTML = emptyBox('还没有持仓记录', '在自选股详情页底部可以录入成本价与股数，自动计算盈亏') +
-        `<div class="mt12"><button class="btn primary" data-act="go" data-to="watch">去自选里添加</button></div>`;
+        `<div class="btn-row mt12"><button class="btn primary" data-act="posImport">${ic('down', 15)} 粘贴导入持仓</button></div>`;
       return;
     }
     try {
@@ -693,6 +913,7 @@
           <div class="grow" data-act="notes"><span class="dim">${ic('note', 19)}</span><div class="li-t">我的笔记</div><div class="dim3 fs12">${Store.d.notes.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="favList"><span class="dim">${ic('star', 19)}</span><div class="li-t">知识收藏</div><div class="dim3 fs12">${Store.d.fav.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="go" data-to="watch"><span class="dim">${ic('wallet', 19)}</span><div class="li-t">持仓管理</div><div class="dim3 fs12">${Store.d.pos.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
+          <div class="grow" data-act="posImport"><span class="dim">${ic('down', 19)}</span><div class="li-t">粘贴导入持仓</div><div class="dim3 fs12">从券商 App 复制</div><div class="li-arrow">${ic('right', 15)}</div></div>
         </div>
 
         <div class="sect-t mb8" style="padding-left:4px">个人资料库</div>
@@ -1594,6 +1815,69 @@
   }
 
 
+  /* ---------------- 持仓粘贴导入 ---------------- */
+  function parsePositions(text) {
+    const out = [];
+    const seen = {};
+    String(text || '').split(/\r?\n/).forEach(line => {
+      const ln = line.trim();
+      if (!ln || ln.length < 4) return;
+      if (/持仓|成本|市值|盈亏|总资产|可用|参考/.test(ln) && !/\d{6}/.test(ln)) return;
+      const codeM = ln.match(/\b(\d{6})\b/) || ln.match(/\b([A-Z]{1,5})\b/);
+      if (!codeM) return;
+      const code = codeM[1];
+      const nums = (ln.match(/\d+(?:\.\d+)?/g) || []).filter(x => x !== code);
+      const ints = nums.filter(x => !x.includes('.') && +x >= 100 && +x < 1e9);
+      const decs = nums.filter(x => x.includes('.') && +x > 0);
+      if (!ints.length || !decs.length) return;
+      const shares = Math.max.apply(null, ints.map(Number));
+      // 成本价一般是最小的那个小数（现价往往更大），若只有一个小数直接用它
+      const cost = decs.length > 1 ? Math.min.apply(null, decs.map(Number)) : Number(decs[0]);
+      if (!shares || !cost || cost > 100000) return;
+      const secid = GY.guessSecid(code);
+      if (!secid || seen[secid]) return;
+      seen[secid] = 1;
+      out.push({ secid, code, shares, cost });
+    });
+    return out;
+  }
+
+  function openPosImport() {
+    openSheet(`<div class="sheet-hd"><div class="sheet-t">粘贴导入持仓</div><div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
+      <div class="fs12 dim" style="line-height:1.7;margin-bottom:12px">
+        在券商 App 的「持仓」页面长按全选复制，粘贴到下面即可。<br>
+        每行需要能看出 <b>6 位代码</b>、<b>股数</b>、<b>成本价</b>，其它文字会自动忽略。
+      </div>
+      <textarea class="input big" id="posIn" placeholder="例如：&#10;贵州茅台 600519 持仓 100 股 成本 1500.20&#10;宁德时代 300750 500 股 185.5"></textarea>
+      <div class="fs11 dim3 mt8" style="line-height:1.6">导入只在本机解析，不上传任何服务器。已存在的同一代码会被覆盖。</div>
+      <div class="btn-row mt12">
+        <button class="btn" data-act="sheetClose">取消</button>
+        <button class="btn primary" data-act="posImportDo">识别并导入</button>
+      </div>
+      <div style="height:6px"></div>`);
+  }
+
+  async function doPosImport() {
+    const txt = (($('#posIn') || {}).value) || '';
+    const rows = parsePositions(txt);
+    if (!rows.length) { toast('没识别到持仓：请确认每行含 6 位代码 + 股数 + 成本价'); return; }
+    let ok = 0, names = [];
+    for (const r of rows) {
+      try {
+        const q = await api.quote(r.secid);
+        Store.setPos({
+          secid: r.secid, code: (q && q.code) || r.code,
+          name: (q && q.name) || r.code, shares: r.shares, cost: r.cost
+        });
+        if (q && q.name) names.push(q.name);
+        ok++;
+      } catch (e) { }
+    }
+    closeSheet();
+    toast('已导入 ' + ok + ' 条持仓' + (names.length ? '：' + names.slice(0, 3).join('、') : ''));
+    S.gen++; route();
+  }
+
   function openPosEditor(secid) {
     const p = Store.posOf(secid) || { shares: '', cost: '' };
     const q = S.stock && S.stock.data.q;
@@ -1757,6 +2041,8 @@
       Store.delNote(el.dataset.id); toast('已删除'); go('notes');
     },
     editPos(el) { openPosEditor(el.dataset.s); },
+    posImport() { openPosImport(); },
+    posImportDo() { doPosImport(); },
     savePos(el) {
       const secid = el.dataset.s;
       const shares = parseFloat(($('#psShares') || {}).value || '0');
@@ -1890,7 +2176,7 @@
     Store.load();
     applySettings();
     window.addEventListener('hashchange', route);
-    if (!location.hash) location.replace('#/market');
+    if (!location.hash) location.replace('#/home');
     route();
     setTimeout(() => {
       const b = document.getElementById('boot');
