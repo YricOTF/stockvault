@@ -351,7 +351,10 @@
     const secs = ['history', 'economy', 'culture'];
     secs.sort((x, y) => (secCount[x] || 0) - (secCount[y] || 0));
     const blindSec = secs[0];
-    const blindPool = KB[blindSec].filter(a => !read[a.id] && !out.some(o => o.a.id === a.id));
+    const blindPool0 = KB[blindSec].filter(a => !read[a.id] && !out.some(o => o.a.id === a.id));
+    // 尽量挑一个"还没出现过板块"的，避免盲区条目与前面重复
+    const notUsed = blindPool0.filter(a => !out.some(o => o.a.sec === a.sec));
+    const blindPool = notUsed.length ? notUsed : blindPool0;
     if (blindPool.length) {
       const pick = blindPool[Math.floor(Math.random() * blindPool.length)];
       out.push({ a: pick, s: 0, why: 'fresh' });
