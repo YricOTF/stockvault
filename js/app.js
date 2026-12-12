@@ -218,6 +218,11 @@
     const r = parseHash();
     S.gen++;
     clearTimers();
+    // 换页时收起所有浮层，避免"页面变了但气泡/搜索还盖在上面"
+    closeChat();
+    closeSearch();
+    const sh0 = document.getElementById('sheet');
+    if (sh0 && !sh0.hidden) closeSheet();
     window.scrollTo(0, 0);
     document.getElementById('app').hidden = false;
     document.getElementById('tabbar').hidden = false;
@@ -436,20 +441,23 @@
       const qs = await api.quotes(w.map(x => x.secid));
       if (gen !== S.gen) return;
       const byId = {}; qs.forEach(q => { byId[q.secid] = q; });
-      // 行业标签（用于推荐）+ 最新公告（取前 4 只，减少请求）
+      // 行业标签（仅首次取，用于推荐）+ 最新公告（前 4 只，减少请求）
       const inds = new Set();
       const annMap = {};
+      const needInd = !S.homeInds;
       await Promise.all(w.slice(0, 4).map(async x => {
-        try {
-          const q = await api.quote(x.secid);
-          if (q && q.industry) String(q.industry).split(/[、,，/]/).forEach(t => inds.add(t.trim()));
-        } catch (e) { }
+        if (needInd) {
+          try {
+            const q = await api.quote(x.secid);
+            if (q && q.industry) String(q.industry).split(/[、,，/]/).forEach(t => inds.add(t.trim()));
+          } catch (e) { }
+        }
         try {
           const a = await api.anns(x.code);
           if (a && a.length) annMap[x.secid] = a[0];
         } catch (e) { }
       }));
-      S.homeInds = inds;
+      if (needInd) S.homeInds = inds;
       if (gen !== S.gen) return;
       box.innerHTML = `<div class="feed">${w.map(x => {
         const q = byId[x.secid] || {}; const c = F.cls(q.pct);
@@ -1646,6 +1654,17 @@
 
   /* ---------------- 对话面板 ---------------- */
   const CH = { msgs: [], busy: false };
+  function setFabMode(open) {
+    const f = document.getElementById('aiFab');
+    if (!f) return;
+    f.classList.toggle('on', !!open);
+    f.setAttribute('aria-label', open ? '收起 AI 助手' : 'AI 研究助手');
+    f.innerHTML = open ? ic('x', 22) : ic('flame', 24) + '<i class="spark"></i>';
+  }
+  function toggleChat() {
+    if (document.getElementById('chatWrap')) closeChat();
+    else openChat();
+  }
   function openChat(preset) {
     const old = $('#chatWrap');
     if (old) old.remove();
@@ -1665,6 +1684,7 @@
         <button class="chat-send" data-act="chatSend" id="chatSend">${ic('up', 19)}</button>
       </div>`;
     document.body.appendChild(wrap);
+    setFabMode(true);
     renderChips();
     renderChat();
     const inp = $('#chatInput');
@@ -1678,7 +1698,7 @@
       if (preset) setTimeout(() => chatSend(preset), 300);
     }
   }
-  function closeChat() { const w = $('#chatWrap'); if (w) w.remove(); }
+  function closeChat() { const w = $('#chatWrap'); if (w) w.remove(); setFabMode(false); }
   function renderChips() {
     const box = $('#chatChips');
     if (!box) return;
@@ -1940,7 +1960,16 @@
      事件
      ============================================================ */
   const ACT = {
-    go(el) { go(el.dataset.to); },
+    go(el) {
+      const to = el.dataset.to;
+      // 已经在当前页：回到顶部（首页再刷新一次），这是 iOS 上点选当前标签的惯常行为
+      if (location.hash === '#/' + to) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (to === 'home') { S.gen++; route(); }
+        return;
+      }
+      go(to);
+    },
     back() { if (history.length > 1) history.back(); else go('market'); },
     search() { openSearch(false); },
     kbSearch() { openSearch(true); },
@@ -2116,7 +2145,7 @@
       } finally { el.textContent = old; el.disabled = false; }
     },
     aiRun() { aiRun(); },
-    aiChat() { openChat(); },
+    aiChat() { toggleChat(); },
     chatClose() { closeChat(); },
     chatSend() { chatSend(); },
     chatAsk(el) { chatSend(el.dataset.q); },
@@ -2169,6 +2198,15 @@
     if (['idxTab', 'rankTab', 'watchTab', 'klt', 'sub'].indexOf(el.dataset.act) >= 0 && !e.target.closest('button[data-t]')) return;
     e.preventDefault();
     try { fn(el, e); } catch (err) { console.error(err); }
+  });
+
+  /* 键盘：Esc 依次收起 聊天 → 搜索 → 弹层（电脑端） */
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('chatWrap')) return closeChat();
+    if (document.getElementById('searchWrap')) return closeSearch();
+    const sh = document.getElementById('sheet');
+    if (sh && !sh.hidden) return closeSheet();
   });
 
   /* ---------------- 启动 ---------------- */

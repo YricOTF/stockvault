@@ -586,12 +586,17 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:36px;
    AI
    ============================================================ */
 .fab{position:fixed;right:18px;bottom:calc(var(--tabbar-h) + var(--safe-b) + 28px);
-  width:58px;height:58px;border-radius:var(--r-cap);z-index:45;
+  width:58px;height:58px;border-radius:var(--r-cap);z-index:82;
   background:linear-gradient(150deg,#74a7ff,#35569c);
   box-shadow:0 16px 38px rgba(70,120,220,.5),inset 0 0 0 .5px rgba(255,255,255,.42),
     inset 0 1px 0 rgba(255,255,255,.5);
-  display:grid;place-items:center;color:#fff;transition:transform .16s}
+  display:grid;place-items:center;color:#fff;transition:transform .16s,background .2s}
 .fab:active{transform:scale(.9)}
+/* 展开态：变成"收起"按钮 */
+.fab.on{background:linear-gradient(150deg,rgba(140,150,168,.95),rgba(72,80,96,.95));
+  box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 0 0 .5px rgba(255,255,255,.35),
+    inset 0 1px 0 rgba(255,255,255,.4)}
+.fab.on .spark{display:none}
 .fab .spark{position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;
   background:var(--gold);box-shadow:0 0 0 2px var(--bg)}
 body.no-tab .fab{bottom:calc(var(--safe-b) + 24px)}
