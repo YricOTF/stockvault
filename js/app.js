@@ -1,5 +1,5 @@
 /* ============================================================
-   股研库 · 主程序
+   老胡知识库 · 主程序
    ============================================================ */
 (function () {
   'use strict';
@@ -259,7 +259,7 @@
   async function viewMarket() {
     const gen = S.gen;
     paint(
-      topbar('股研榜', {
+      topbar('老胡知识库', {
         sub: `<span>行情 · 财务 · 资金流</span><span class="sp"></span><span data-live="mktTime" class="dim3"></span>`,
         right: `<button class="tb-btn" data-act="search">${ic('search', 19)}</button><button class="tb-btn" data-act="refresh">${ic('refresh', 19)}</button>`
       }) +
@@ -650,7 +650,7 @@
       right: `<button class="tb-btn" data-act="settings">${ic('cfg', 19)}</button>`
     }) + `<div class="view">
         <div class="me-card mb12">
-          <div class="me-h1">股研库</div>
+          <div class="me-h1">老胡知识库</div>
           <div class="me-h2">个人股票研究与知识库 · 数据仅存于本机</div>
           <div class="me-stats">
             <div class="me-stat"><div class="v num">${Store.d.watch.length}</div><div class="k">自选</div></div>
@@ -699,7 +699,7 @@
           <div class="grow" data-act="about"><span class="dim">${ic('info', 19)}</span><div class="li-t">关于与数据来源</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="installHint"><span class="dim">${ic('shield', 19)}</span><div class="li-t">添加到主屏幕</div><div class="li-arrow">${ic('right', 15)}</div></div>
         </div>
-        <div class="fs11 dim3 tc" style="padding:6px 0 10px">股研库 v${VER} · 数据来自东方财富公开接口</div>
+        <div class="fs11 dim3 tc" style="padding:6px 0 10px">老胡知识库 v${VER} · 数据来自东方财富公开接口</div>
       </div>`, 'me');
   }
 
@@ -1743,7 +1743,7 @@
       const blob = new Blob([txt], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = '股研库备份-' + GY.ymd(Date.now()) + '.json';
+      a.download = '老胡知识库备份-' + GY.ymd(Date.now()) + '.json';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast('已导出，可在"文件"App 中查看');
@@ -1806,9 +1806,9 @@
     chatSend() { chatSend(); },
     chatAsk(el) { chatSend(el.dataset.q); },
     about() {
-      openSheet(`<div class="sheet-hd"><div class="sheet-t">关于股研库</div><div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
+      openSheet(`<div class="sheet-hd"><div class="sheet-t">关于老胡知识库</div><div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
         <div class="art-body" style="font-size:14px;line-height:1.75">
-          <p><strong>股研库 v${VER}</strong> 是一个纯前端的个人股票研究与知识库：所有个人数据（自选、持仓、笔记、收藏）只保存在本机浏览器中，不上传任何服务器。</p>
+          <p><strong>老胡知识库 v${VER}</strong> 是一个纯前端的个人股票研究与知识库：所有个人数据（自选、持仓、笔记、收藏）只保存在本机浏览器中，不上传任何服务器。</p>
           <h3>数据来源</h3>
           <ul>
             <li>行情、K 线、资金流、公告、财务指标：东方财富公开接口</li>
@@ -1831,7 +1831,7 @@
             <li>用 <strong>Safari</strong> 打开本页面（必须是 Safari，微信/Chrome 内无法添加）。</li>
             <li>点击底部的 <strong>分享按钮 ⬆</strong>。</li>
             <li>向下滑动，选择 <strong>"添加到主屏幕"</strong>。</li>
-            <li>点右上角"添加"，桌面就会出现「股研库」图标。</li>
+            <li>点右上角"添加"，桌面就会出现「老胡知识库」图标。</li>
           </ol>
           <p>添加后是全屏无地址栏的独立 App，双击图标即可打开，已读的知识条目与界面可离线查看。</p>
         </div>`);

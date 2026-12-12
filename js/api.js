@@ -1,5 +1,5 @@
 /* ============================================================
-   股研库 · 数据层（浏览器直连东方财富公开接口，JSONP 绕开跨域）
+   老胡知识库 · 数据层（浏览器直连东方财富公开接口，JSONP 绕开跨域）
    ============================================================ */
 const GY = (window.GY = {});
 (function (G) {
@@ -554,7 +554,7 @@ const GY = (window.GY = {});
     // 设置
     set(k, v) { this.d.set[k] = v; this.save(); },
 
-    exportJSON() { return JSON.stringify({ app: '股研库', ver: 1, exportedAt: new Date().toISOString(), data: this.d }, null, 2); },
+    exportJSON() { return JSON.stringify({ app: '老胡知识库', ver: 1, exportedAt: new Date().toISOString(), data: this.d }, null, 2); },
     importJSON(txt) {
       const o = JSON.parse(txt);
       const d = o && o.data ? o.data : o;

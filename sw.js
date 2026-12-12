@@ -1,5 +1,5 @@
-/* 股研库 service worker —— 应用外壳离线可用，行情走网络（JSONP，不经过 SW 缓存） */
-const V = 'v1';
+/* 老胡知识库 service worker —— 应用外壳离线可用，行情走网络（JSONP，不经过 SW 缓存） */
+const V = 'v2';
 const SHELL = [
   './',
   './index.html',
