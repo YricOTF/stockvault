@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>股研库 · 个人股票研究库</title>
+<meta name="description" content="个人股票研究与知识库：A股·港股·美股行情、财务、资金流分析与历史/经济/文化知识库">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="股研库">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="boot" class="boot">
+  <div class="boot-logo">
+    <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+      <defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#1b2432"/><stop offset="1" stop-color="#0a0d12"/></linearGradient>
+        <linearGradient id="gg" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" stop-color="#c9963f"/><stop offset="1" stop-color="#f2d59a"/></linearGradient></defs>
+      <rect width="64" height="64" rx="15" fill="url(#bg1)"/>
+      <path d="M12 44 L23 32 L31 38 L44 20" fill="none" stroke="url(#gg)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="44" cy="20" r="3.6" fill="#f2d59a"/>
+      <rect x="17" y="45" width="4" height="7" rx="1.4" fill="#4c8dff"/>
+      <rect x="27" y="42" width="4" height="10" rx="1.4" fill="#4c8dff" opacity=".75"/>
+      <rect x="37" y="39" width="4" height="13" rx="1.4" fill="#4c8dff" opacity=".5"/>
+    </svg>
+  </div>
+  <div class="boot-title">股研库</div>
+  <div class="boot-sub">个人股票研究与知识库</div>
+</div>
+
+<div id="app" hidden></div>
+<div id="tabbar" class="tabbar" hidden></div>
+<div id="sheet" class="sheet-wrap" hidden></div>
+<div id="toast" class="toast"></div>
+
+<script src="./js/api.js"></script>
+<script src="./js/charts.js"></script>
+<script src="./js/data-history.js"></script>
+<script src="./js/data-economy.js"></script>
+<script src="./js/data-culture.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>
