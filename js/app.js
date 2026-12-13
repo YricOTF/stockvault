@@ -271,7 +271,10 @@
     const r = parseHash();
     S.gen++;
     clearTimers();
-    // 换页时收起所有浮层，避免"页面变了但气泡/搜索还盖在上面"
+    // 只有真正换页才回到顶部；页内重渲染（切换主题/字号等）保留滚动位置
+    const sameHash = S.lastHash === location.hash;
+    S.lastHash = location.hash;
+    if (!sameHash) window.scrollTo(0, 0);
     closeChat();
     closeSearch();
     const sh0 = document.getElementById('sheet');
@@ -1139,6 +1142,11 @@
               <button class="tb-btn" data-act="shareStock" data-s="${secid}">${ic('up', 17)}</button>`
     }) + `<div class="view">
         <div id="stockHero">${skelList(2)}</div>
+
+        <div class="row mb12" style="gap:8px">
+          <button class="chip" data-act="stockQcc">🏢 企业档案 · 董监高</button>
+          <button class="chip" data-act="noteNew">✏️ 写笔记</button>
+        </div>
 
         <details class="acc" open>
           <summary>走势图<span class="acc-x">分时 · 日K · 周K · 月K</span><span class="chev">${ic('right', 15)}</span></summary>
@@ -2609,6 +2617,13 @@
       runQcc(name);
     },
     qccOpen() { go('company'); },
+    stockQcc() {
+      const q = S.stock && S.stock.data && S.stock.data.q;
+      if (!q || !q.name) return toast('等行情加载完再点');
+      S.qccName = q.name;
+      go('company');
+      setTimeout(() => { const i = $('#qccName'); if (i) i.value = q.name; runQcc(q.name); }, 350);
+    },
     cloudClose() { closeSheet(); },
     async cloudSave() { },
     async cloudUnlock() {
