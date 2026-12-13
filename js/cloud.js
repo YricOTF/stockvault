@@ -1,126 +1,72 @@
 /* ============================================================
-   老胡知识库 · CloudBase 云端同步（无需云函数即可工作）
-   - 匿名登录：SDK 自动分配 uid，数据落云
-   - 口令保护：口令 SHA-256 前 16 位作为数据文档 ID，口令错误就读不到你的文档
-   - 同步：关注 / 持仓 / 笔记 / 设置
-   - AI 报告：每天首次打开时自动生成日报（周一加周报、月初加月报），写入云库
-   前置（控制台 2 下）：①身份认证开「允许匿名登入」 ②建集合 gyk_data（权限：所有用户可读写）
+   老胡知识库 · 云端同步（走 CloudBase 云函数 qccProxy，不直连数据库）
+   - 口令 → 云函数内 SHA-256 派生成文档 ID，前端只保存口令（本机）
+   - 上传/恢复：关注、持仓、笔记、设置
+   - AI 报告：每日首次打开生成，日报/周报/月报存云端
    ============================================================ */
 (function () {
   'use strict';
-  const KEY = 'gyk.cloud.v2';
-  const SDK = [
-    'https://static.cloudbase.net/cloudbase-js-sdk/2.17.5/cloudbase.full.js',
-    'https://imgcache.qq.com/qcloud/cloudbase-js-sdk/2.17.5/cloudbase.full.js',
-    'https://unpkg.com/@cloudbase/js-sdk@2.17.5/dist/cloudbase.full.js'
-  ];
-  const sha = async (s) => {
-    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
-    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
-  };
+  const EP = 'https://ycbasr-d5gvv7az2cb986021-1316612369.ap-shanghai.app.tcloudbase.com/qccProxy';
+  const KEY = 'gyk.cloud.v3';
+
+  async function call(body) {
+    const r = await fetch(EP, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error('网关错误 HTTP ' + r.status);
+    const j = await r.json();
+    if (!j || j.ok === false) throw new Error((j && j.msg) || '云端返回失败');
+    return j;
+  }
 
   const C = (window.CLOUD = {
-    app: null, db: null, docId: null, ready: false,
     get cfg() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } },
     save(o) { localStorage.setItem(KEY, JSON.stringify(o)); },
-    get authed() { const c = this.cfg; return !!(c && c.docId); },
+    get authed() { const c = this.cfg; return !!(c && c.pass); },
+    get docId() { const c = this.cfg; return c ? c.id : null; },
 
-    loadSDK() {
-      if (window.cloudbase) return Promise.resolve(true);
-      return new Promise((res, rej) => {
-        let i = 0;
-        const next = () => {
-          if (i >= SDK.length) return rej(new Error('SDK 加载失败（网络或安全域名限制）'));
-          const s = document.createElement('script');
-          s.src = SDK[i++]; s.onload = () => window.cloudbase ? res(true) : next(); s.onerror = next;
-          document.head.appendChild(s);
-        };
-        next();
-      });
-    },
-
-    async init(env) {
-      const cfg = this.cfg || {};
-      env = env || cfg.env;
-      if (!env) throw new Error('请先填 CloudBase 环境 ID');
-      await this.loadSDK();
-      this.app = window.cloudbase.init({ env });
-      const auth = this.app.auth({ persistence: 'local' });
-      if (!auth.hasLoginState()) {
-        const p = auth.anonymousAuthProvider ? auth.anonymousAuthProvider() : auth.anonymousAuth;
-        await p.signIn();
-      }
-      this.db = this.app.database();
-      this.ready = true;
-      this.save(Object.assign(cfg, { env }));
-      return true;
-    },
-
-    /* 口令 → 文档 ID；首次使用会在云库创建该文档 */
-    async unlock(pass, env) {
-      await this.init(env);
-      const h = await sha(pass);
-      const id = 'u' + h.slice(0, 16);
-      let doc = null;
-      try {
-        const r = await this.db.collection('gyk_data').doc(id).get();
-        doc = r.data && (Array.isArray(r.data) ? r.data[0] : r.data);
-      } catch (e) { }
-      if (!doc) {
-        try {
-          await this.db.collection('gyk_data').add({
-            _id: id, passHash: h.slice(0, 24), createdAt: Date.now(),
-            device: navigator.platform || 'web', ua: (navigator.userAgent || '').slice(0, 120)
-          });
-        } catch (e) { throw new Error('写入云库失败：请检查集合 gyk_data 是否存在、权限是否允许匿名读写'); }
-        doc = { _id: id };
-      } else if (doc.passHash && doc.passHash !== h.slice(0, 24)) {
-        throw new Error('口令与云端记录不一致');
-      }
-      this.docId = id;
-      this.save({ env: (this.cfg || {}).env, docId: id });
-      await this.db.collection('gyk_data').doc(id).update({ lastSeen: Date.now() }).catch(() => { });
-      return { docId: id };
+    async unlock(pass) {
+      pass = String(pass || '').trim();
+      if (!pass) throw new Error('请输入口令');
+      const j = await call({ action: 'fetch', pass });
+      this.save({ pass, id: j.id || null });
+      return j;
     },
 
     snapshot() {
       const d = GY.store.d;
-      return { watchlist: d.watch || [], positions: d.pos || [], notes: (d.notes || []).slice(0, 60), settings: d.set || {}, updatedAt: Date.now() };
+      return {
+        watchlist: d.watch || [], positions: d.pos || [],
+        notes: (d.notes || []).slice(0, 60), settings: d.set || {},
+        device: (navigator.platform || 'web') + ' / ' + String(navigator.userAgent || '').slice(0, 60),
+        updatedAt: Date.now()
+      };
     },
     async push() {
-      if (!this.ready) await this.init();
-      if (!this.docId) throw new Error('请先输入口令解锁');
-      await this.db.collection('gyk_data').doc(this.docId).update({ payload: this.snapshot(), updatedAt: Date.now() });
-      return { at: Date.now() };
+      const c = this.cfg; if (!c || !c.pass) throw new Error('请先输入口令解锁');
+      return await call({ action: 'sync', pass: c.pass, payload: this.snapshot() });
     },
     async pull() {
-      if (!this.ready) await this.init();
-      if (!this.docId) throw new Error('请先输入口令解锁');
-      const r = await this.db.collection('gyk_data').doc(this.docId).get();
-      const doc = r.data && (Array.isArray(r.data) ? r.data[0] : r.data);
-      return (doc && doc.payload) || null;
+      const c = this.cfg; if (!c || !c.pass) throw new Error('请先输入口令解锁');
+      const j = await call({ action: 'fetch', pass: c.pass });
+      return (j.data && j.data.payload) || null;
     },
-
-    /* ---------- AI 报告：每天首次打开自动生成 ---------- */
-    today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
     async reports() {
-      if (!this.ready) await this.init();
-      if (!this.docId) throw new Error('请先输入口令解锁');
-      const r = await this.db.collection('gyk_data').doc(this.docId).get();
-      const doc = r.data && (Array.isArray(r.data) ? r.data[0] : r.data);
-      return (doc && doc.reports) || [];
+      const c = this.cfg; if (!c || !c.pass) throw new Error('请先输入口令解锁');
+      const j = await call({ action: 'reports', pass: c.pass });
+      return j.list || [];
     },
     async saveReport(rep) {
-      if (!this.docId) return;
-      const list = await this.reports();
-      list.unshift(rep);
-      await this.db.collection('gyk_data').doc(this.docId).update({ reports: list.slice(0, 40) });
+      const c = this.cfg; if (!c || !c.pass) return;
+      await call({ action: 'reportSave', pass: c.pass, report: rep });
     },
-    /** 需要时（每天第一次打开）生成日报；返回 null 表示无需生成 */
+
+    today() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+    /** 每天首次打开时生成（周一加周报、月初加月报），已生成则跳过 */
     async autoDaily(aiChat, ctxText) {
       if (!this.authed) return null;
-      try { await this.init(); } catch (e) { return null; }
-      if (!this.docId) return null;
       let list = [];
       try { list = await this.reports(); } catch (e) { return null; }
       const today = this.today();
@@ -139,34 +85,33 @@
           ]);
         } catch (e) { text = '生成失败：' + e.message; }
         const rep = { kind: it.k, label: it.n, date: today, ts: Date.now(), content: text };
-        await this.saveReport(rep).catch(() => { });
+        try { await this.saveReport(rep); } catch (e) { }
         made.push(rep);
       }
       return made;
     },
 
-    /* ---------- UI ---------- */
     sheet() {
       const c = this.cfg || {};
       const ui = window.GY_UI || {};
       ui.openSheet(`<div class="sheet-hd"><div class="sheet-t">云端同步与 AI 报告</div>
-          <div class="sheet-close" data-act="cloudClose">${(window.APP_ICON && APP_ICON.x) || '✕'}</div></div>
+          <div class="sheet-close" data-act="cloudClose">✕</div></div>
         <div class="fs11 dim3" style="line-height:1.7;margin-bottom:12px">
-          环境 <b>${(c.env || '未填写').replace(/[<>&]/g, '')}</b> · 状态 <b>${c.docId ? '已解锁' : '未解锁'}</b><br>
-          口令用 SHA-256 派生出云端文档 ID：口令不对读不到你的数据，口令不上传明文。
+          状态 <b>${c.pass ? '已解锁' : '未解锁'}</b> · 文档 <b>${(c.id || '—').slice(0, 12)}</b><br>
+          口令在云函数里做 SHA-256 派生，前端只保存在本机；数据库集合已设为"无权限"，只有云函数能读写。
         </div>
-        <div class="field"><label>环境 ID</label><input class="input" id="clEnv" value="${(c.env || '').replace(/"/g, '')}" placeholder="ycbasr-xxxxxxxx"></div>
-        <div class="field"><label>口令</label><input class="input" id="clPass" type="password" placeholder="输入口令"></div>
+        <div class="field"><label>云同步口令</label>
+          <input class="input" id="clPass" type="password" placeholder="输入口令（如 hd231125）"></div>
         <div class="btn-row mb12">
-          <button class="btn" data-act="cloudUnlock">解锁</button>
-          <button class="btn primary" data-act="cloudDaily">生成今日报告</button>
+          <button class="btn primary" data-act="cloudUnlock">解锁</button>
+          <button class="btn" data-act="cloudDaily">生成今日报告</button>
         </div>
         <div class="group mb12">
           <div class="grow" data-act="cloudPush"><span class="dim">↑</span><div class="li-t">上传本机数据到云端</div></div>
           <div class="grow" data-act="cloudPull"><span class="dim">↓</span><div class="li-t">从云端恢复到本机</div></div>
-          <div class="grow" data-act="cloudReports"><span class="dim">📄</span><div class="li-t">查看 AI 报告</div></div>
+          <div class="grow" data-act="cloudReports"><span class="dim">📄</span><div class="li-t">查看 AI 日报 / 周报 / 月报</div></div>
         </div>
-        <div class="fs10 dim3" style="line-height:1.7">控制台只需 2 下：①身份认证 →「允许匿名登入」打开 ②文档型数据库 → 建集合 <b>gyk_data</b>，权限选「所有用户可读写」。</div>`);
+        <div class="fs10 dim3" style="line-height:1.7">同一个口令在任何设备上都是同一份数据；每天的第一次打开会自动生成日报（周一加周报、月初加月报）。</div>`);
     }
   });
 })();
