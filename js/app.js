@@ -1749,6 +1749,7 @@
         '4. 回答结构固定：①一句话结论 ②三条关键证据（引用具体数字）③两条主要风险 ④需要继续跟踪的指标。\n' +
         '5. 语言专业、克制、口语化，不用表情符号，不使用"必涨/抄底"等诱导性表达。\n' +
         '6. 我会告诉你用户当前正在看哪个页面，回答要贴合这个页面。\n' +
+        '6.5 如果用户问「某行业市盈率 5-10 的股票」这类选股问题，系统会自动帮他筛选并把股票卡片显示在对话里，你只需针对这批股票做点评。\n' +
         '7. 最后的固定格式：先写"💡 建议："+ 一条具体、可执行、能在今天就做的行动（例如核对某个指标、调整某个仓位、去读某篇条目），再写一句"以上为研究参考，不构成投资建议。"';
     },
     ctxText() {
@@ -1939,14 +1940,27 @@
     if (!box) return;
     box.innerHTML = CH.msgs.map(m => m.role === 'user'
       ? `<div class="msg me">${esc(m.content)}</div>`
-      : `<div class="msg ai ai-doc">${aiRich(m.content)}</div>`).join('');
+      : `<div class="msg ai ai-doc">${m.html ? m.html : aiRich(m.content)}</div>`).join('');
     box.scrollTop = box.scrollHeight;
   }
   async function chatSend(text) {
     const inp = $('#chatInput');
-    const q = (text || (inp ? inp.value : '') || '').trim();
+    let q = (text || (inp ? inp.value : '') || '').trim();
     if (!q || CH.busy) return;
     if (inp) { inp.value = ''; inp.style.height = 'auto'; }
+    try {
+      const sc = await aiScreen(q);
+      if (sc) {
+        CH.msgs.push({ role: 'user', content: q });
+        if (sc.needIndustry) {
+          CH.msgs.push({ role: 'assistant', html: '<div class="as-empty">请告诉我行业名称，例如「非金属材料」「化学制品」「银行」，我就去筛。</div>' });
+          saveChat(); renderChat(); return;
+        }
+        CH.msgs.push({ role: 'assistant', html: sc.html });
+        saveChat(); renderChat();
+        q = sc.prompt;
+      }
+    } catch (e) { }
     CH.msgs.push({ role: 'user', content: q });
     saveChat();
     renderChat();
@@ -2796,6 +2810,78 @@
     if (!v) return null;
     const n = Number(v);
     return isFinite(n) ? n : null;
+  }
+
+  /* ---------- AI 本地工具：自然语言选股 ---------- */
+  async function ensureIndustries() {
+    if (S.industries && S.industries.length) return S.industries;
+    const r = await api.clist({ fs: "m:90+t:2", fid: "f3", po: 1, pz: 100 });
+    S.industries = (r.list || []).filter(x => /^BK/.test(x.code));
+    return S.industries;
+  }
+
+  function parseScreenIntent(text) {
+    const t = t2s(String(text || ""));
+    if (!/(市盈率|PE|pe|筛选|选股|找|推荐|便宜|低估值)/.test(t)) return null;
+    const out = {};
+    const peRange = t.match(/(?:市盈率|PE|pe)[^0-9]{0,6}(\d+(?:\.\d+)?)\s*[到\-~至]\s*(\d+(?:\.\d+)?)/);
+    if (peRange) { out.peMin = Number(peRange[1]); out.peMax = Number(peRange[2]); }
+    else {
+      const peMax = t.match(/(?:市盈率|PE|pe)[^0-9]{0,6}(?:低于|小于|不超过|<|≤)\s*(\d+(?:\.\d+)?)/);
+      if (peMax) out.peMax = Number(peMax[1]);
+      const peMin = t.match(/(?:市盈率|PE|pe)[^0-9]{0,6}(?:高于|大于|超过|>|≥)\s*(\d+(?:\.\d+)?)/);
+      if (peMin) out.peMin = Number(peMin[1]);
+    }
+    const pbMax = t.match(/(?:市净率|PB|pb)[^0-9]{0,6}(?:低于|小于|不超过|<|≤)\s*(\d+(?:\.\d+)?)/);
+    if (pbMax) out.pbMax = Number(pbMax[1]);
+    if (out.peMin == null && out.peMax == null) return null;
+    return out;
+  }
+
+  async function findIndustryIn(text) {
+    const t = t2s(String(text || ""));
+    const inds = await ensureIndustries();
+    let best = null;
+    for (const x of inds) {
+      const n = String(x.name || "");
+      if (n.length >= 2 && t.indexOf(n) >= 0) { if (!best || n.length > best.name.length) best = x; }
+    }
+    return best;
+  }
+
+  async function aiScreen(text) {
+    const intent = parseScreenIntent(text);
+    if (!intent) return null;
+    const ind = await findIndustryIn(text);
+    if (!ind) return { needIndustry: true };
+    let all = [], total = 0;
+    for (let pn = 1; pn <= 4; pn++) {
+      const r = await api.clist({ fs: "b:" + ind.code, fid: "f3", po: 1, pz: 100, pn });
+      total = r.total || all.length;
+      all = all.concat(r.list || []);
+      if (all.length >= total || (r.list || []).length < 100) break;
+    }
+    const list = all.filter(x => {
+      if (intent.peMin != null && (x.pe == null || x.pe < intent.peMin)) return false;
+      if (intent.peMax != null && (x.pe == null || x.pe > intent.peMax)) return false;
+      if (intent.pbMax != null && (x.pb == null || x.pb > intent.pbMax)) return false;
+      return true;
+    }).sort((a, b) => (a.pe == null ? 1e9 : a.pe) - (b.pe == null ? 1e9 : b.pe));
+    SCREEN.board = ind.code;
+    SCREEN.peMin = intent.peMin; SCREEN.peMax = intent.peMax; SCREEN.pbMax = intent.pbMax == null ? "" : intent.pbMax;
+    SCREEN.data = list;
+    S.screenBoardName = ind.name;
+    const cond = "市盈率 " + (intent.peMin == null ? "不限" : intent.peMin) + "–" + (intent.peMax == null ? "不限" : intent.peMax) + (intent.pbMax != null ? "，市净率 ≤ " + intent.pbMax : "");
+    let html = `<div class="ai-screen"><div class="as-hd">🎯 已按你的要求筛选：${esc(ind.name)} · ${esc(cond)}</div>`;
+    if (!list.length) {
+      html += `<div class="as-empty">该行业共 ${total} 只，没有符合条件的。可以放宽区间或换行业。</div></div>`;
+      return { html, prompt: `我在${ind.name}行业按${cond}筛选，没有符合的股票。请说明可能的原因，并建议我如何调整条件。` };
+    }
+    html += `<div class="as-sub">命中 ${list.length} 只（行业共 ${total} 只），按市盈率从低到高：</div>`;
+    html += list.slice(0, 12).map((x, i) => `<div class="as-row" data-act="stock" data-s="${x.secid}" data-n="${esc(x.name)}" data-c="${esc(x.code)}">      <span class="as-i">${i + 1}</span>      <span class="as-n">${esc(x.name)}<em>${esc(x.code)}</em></span>      <span class="as-k">PE ${x.pe == null ? "—" : x.pe.toFixed(1)}<em>PB ${x.pb == null ? "—" : x.pb.toFixed(2)}</em></span>      <span class="as-p ${F.cls(x.pct)}">${F.pct(x.pct)}</span></div>`).join("");
+    html += `<div class="as-ft"><button class="chip" data-act="screenOpen">在选股器中继续调整 →</button></div></div>`;
+    const rowsTxt = list.slice(0, 12).map(x => x.name + "(" + x.code + ") PE " + (x.pe == null ? "—" : x.pe.toFixed(1)) + " PB " + (x.pb == null ? "—" : x.pb.toFixed(2)) + " 市值 " + F.cap(x.mcap)).join("；");
+    return { html, prompt: `我在${ind.name}行业按${cond}筛出这些股票：${rowsTxt}。请分析这批股票的共同特征、可能的估值陷阱，并给我三条可执行的核实建议。` };
   }
 
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
