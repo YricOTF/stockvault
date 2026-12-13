@@ -1024,6 +1024,7 @@
         </div>
         <div class="fs11 dim3 tr mt12">仅供学习参考，不构成投资建议</div>
       </div>`, 'know', true);
+    setTimeout(() => linkTerms(document.querySelector('.art-body')), 30);
   }
 
   /* ============================================================
@@ -2494,6 +2495,33 @@
       <div class="fs10 dim3 tc" style="padding:14px 0 6px">共 ${TERMS.length} 条 · 仅供学习参考</div>
     </div>`, 'know', true);
   }
+
+  /* 把正文里的术语变成可点（文章/知识条目用） */
+  function linkTerms(root) {
+    if (!root || !TERMS.length) return;
+    const SKIP = { '大盘': 1, '公司': 1, '股票': 1, '市场': 1, '业绩': 1 };
+    const names = TERMS.map(t => String(t.t).replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim())
+      .filter(n => n.length >= 2 && !SKIP[n])
+      .sort((a, b) => b.length - a.length);
+    if (!names.length) return;
+    const esc2 = n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(' + names.map(esc2).join('|') + ')', 'g');
+    const jobs = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || node.nodeValue.length < 2) continue;
+      re.lastIndex = 0;
+      if (re.test(node.nodeValue)) jobs.push(node);
+    }
+    jobs.forEach(nd => {
+      re.lastIndex = 0;
+      const span = document.createElement('span');
+      span.innerHTML = esc(nd.nodeValue).replace(re, m => `<span class="term-link" data-act="termPop" data-t="${esc(m)}">${esc(m)}</span>`);
+      if (nd.parentNode) nd.parentNode.replaceChild(span, nd);
+    });
+  }
+  window.GY_LINK_TERMS = linkTerms;
 
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
   window.GY_STORE = Store;

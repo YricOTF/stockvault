@@ -881,3 +881,37 @@ textarea.input{padding-right:58px}
     box-shadow:0 40px 100px rgba(0,0,0,.5);overflow:hidden}
   .reader .rd-hd{padding-top:12px}
 }
+
+/* ============================================================
+   过渡动画（页面 / 列表 / 弹层 / 搜索 / 术语）
+   ============================================================ */
+@keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes searchIn{from{opacity:0;transform:scale(.985) translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes sheetIn{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes dimIn{from{opacity:0}to{opacity:1}}
+.view .li,.view .rec,.view .art-row,.view .acc,.view .qrow{animation:rise .34s cubic-bezier(.22,.9,.3,1) both}
+.view .li:nth-child(2),.view .rec:nth-child(2),.view .art-row:nth-child(2),.view .acc:nth-child(2),.view .qrow:nth-child(2){animation-delay:.045s}
+.view .li:nth-child(3),.view .rec:nth-child(3),.view .art-row:nth-child(3),.view .acc:nth-child(3),.view .qrow:nth-child(3){animation-delay:.09s}
+.view .li:nth-child(4),.view .rec:nth-child(4),.view .art-row:nth-child(4),.view .acc:nth-child(4),.view .qrow:nth-child(4){animation-delay:.135s}
+.view .li:nth-child(n+5),.view .rec:nth-child(n+5),.view .art-row:nth-child(n+5),.view .acc:nth-child(n+5){animation-delay:.18s}
+.kpi,a.li,.feed-row,.idx{animation:rise .3s cubic-bezier(.22,.9,.3,1) both}
+.search-wrap{animation:searchIn .24s cubic-bezier(.22,.9,.3,1) both}
+.search-body>*{animation:rise .26s cubic-bezier(.22,.9,.3,1) both}
+.search-body>*:nth-child(2){animation-delay:.04s}
+.search-body>*:nth-child(3){animation-delay:.08s}
+.search-body>*:nth-child(n+4){animation-delay:.12s}
+.search-input{transition:box-shadow .18s,background .18s}
+.search-input:focus{box-shadow:inset 0 0 0 1.5px var(--accent),0 0 0 4px rgba(91,149,255,.12)}
+.sheet-bg{animation:dimIn .22s ease both}
+.sheet{animation:sheetIn .34s cubic-bezier(.24,.9,.32,1) both}
+.sheet .field,.sheet .btn-row,.sheet .group{animation:rise .3s cubic-bezier(.22,.9,.3,1) both}
+.chat-body .msg{animation:popIn .26s cubic-bezier(.22,.9,.3,1) both}
+.acc[open]>.acc-body{animation:rise .28s cubic-bezier(.22,.9,.3,1) both}
+.tab{transition:color .16s,transform .18s cubic-bezier(.34,1.56,.64,1)}
+.tab:active{transform:scale(.92)}
+.term-link{border-bottom:1px dashed rgba(91,149,255,.55);cursor:pointer;transition:background .15s,border-color .15s}
+.term-link:active{background:var(--accent-dim);border-bottom-color:transparent}
+:root[data-theme="light"] .term-link{border-bottom-color:rgba(43,102,217,.45)}
+button,a.li,.rec,.art-row,.qrow,.feed-row,.idx,.kb-card,.grow{transition:transform .13s cubic-bezier(.34,1.4,.64,1),background .15s}
+button:active{transform:scale(.96)}
