@@ -1001,6 +1001,7 @@
             <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.douban)}" target="_blank" rel="noopener">豆瓣条目</a>
             <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.weread)}" target="_blank" rel="noopener" data-act="openWeread" data-k="${esc(a.t.replace(/[《》]/g, ""))}">微信读书</a>
             <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.buy)}" target="_blank" rel="noopener">购买</a>
+            <button class="btn sm" style="flex:1;min-width:96px" data-act="copyTitle">复制书名</button>
           </div></div>` : ''}
         ${(a.links || []).length ? `<div class="art-foot">
           <div class="fs11 dim3 mb8">延伸阅读</div>
@@ -2912,6 +2913,21 @@
         <div style="height:6px"></div>`);
     },
     termsOpen() { go('terms'); },
+    copyTitle() {
+      const el = document.querySelector('.art-t') || document.querySelector('.tb-title');
+      const raw = el ? String(el.textContent || '').trim() : '';
+      const t = raw.replace(/[《》]/g, '').trim();
+      if (!t) return toast('没找到书名');
+      const done = () => toast('已复制：' + t);
+      const fallback = () => {
+        const x = document.createElement('textarea');
+        x.value = t; document.body.appendChild(x); x.select();
+        try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请长按选择'); }
+        x.remove();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(fallback);
+      else fallback();
+    },
     openWeread(el, e) { if (e) e.preventDefault(); openWeread(el.dataset.k || ''); },
     stockQcc() {
       const q = S.stock && S.stock.data && S.stock.data.q;
