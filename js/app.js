@@ -1979,7 +1979,10 @@
       const pc = AI.pageCtx ? AI.pageCtx() : '';
       if (pc) msgs.push({ role: 'system', content: pc });
       try { var live = await AI.liveCtx(q); if (live) msgs.push({ role: 'system', content: live }); } catch (e) { }
-      CH.msgs.slice(-8).forEach(m => msgs.push({ role: m.role, content: m.content }));
+      CH.msgs.slice(-10).forEach(m => {
+        const c = String(m.content || '').trim() || (m.html ? '（上方已展示股票筛选结果卡片）' : '');
+        if (c) msgs.push({ role: m.role, content: c });
+      });
       const ans = await AI.chat(msgs);
       tip.remove();
       CH.msgs.push({ role: 'assistant', content: ans });
