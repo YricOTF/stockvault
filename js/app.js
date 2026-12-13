@@ -607,6 +607,12 @@
         right: `<button class="tb-btn" data-act="search">${ic('search', 19)}</button><button class="tb-btn" data-act="refresh">${ic('refresh', 19)}</button>`
       }) +
       `<div class="view market-grid">
+        <div class="row g-span" style="gap:8px;overflow-x:auto;padding:0 2px 2px;scrollbar-width:none;margin-bottom:4px">
+          <button class="chip" data-act="qccOpen">🏢 企业查询</button>
+          <button class="chip" data-act="go" data-to="watch">⭐ 我的自选</button>
+          <button class="chip" data-act="go" data-to="know">📚 知识库</button>
+          <button class="chip" data-act="shelfOpen">📖 书架</button>
+        </div>
         <div class="sect g-span">
           <div class="seg mb8" data-act="idxTab">
             <button class="${S.idxTab === 'cn' ? 'on' : ''}" data-t="cn">A 股</button>
@@ -761,6 +767,10 @@
           <button class="${isPos ? 'on' : ''}" data-t="pos">我的持仓</button>
         </div>
         <div id="watchBody">${skelList(4)}</div>
+        <div class="row" style="gap:8px;margin:-4px 0 12px">
+          <button class="chip" data-act="search">🔍 搜索股票 / 公司</button>
+          <button class="chip" data-act="posImport">📋 粘贴导入持仓</button>
+        </div>
       </div>`, 'watch');
 
     if (isPos) loadPositions(gen); else loadWatch(gen);
@@ -898,6 +908,12 @@
       right: `<button class="tb-btn" data-act="kbSearch">${ic('search', 19)}</button>`
     }) +
       `<div class="view">
+        <div class="row" style="gap:8px;overflow-x:auto;padding:0 2px 10px;scrollbar-width:none">
+          <button class="chip" data-act="kbSearch">🔍 搜索知识</button>
+          <button class="chip" data-act="shelfOpen">📖 我的书架</button>
+          <button class="chip" data-act="favList">⭐ 收藏夹</button>
+          <button class="chip" data-act="qccOpen">🏢 企业查询</button>
+        </div>
         <div class="kb-hero mb12">
           <div class="kb-h1">研究底座 · 三个板块</div>
           <div class="kb-h2">把"看盘"升级为"研究"：历史给你周期感，经济给你判断力，文化给你纪律。</div>
@@ -2414,6 +2430,10 @@
       h += `<div class="btn-row mt12"><button class="btn" data-act="qccRun">重新查询</button>
         <button class="btn" data-act="noteNew">${ic('pen', 15)} 记笔记</button></div>
         <div class="fs10 dim3 mt8">数据来源：企查查 · 30 天内不重复查询以节省积分</div>`;
+      // 把查到的企业信息存成上下文，供 AI 使用
+      S.qccLast = '企业：' + (S.qccName || '') +
+        ' | 主要人员：' + ((kp && kp['主要人员信息']) || []).slice(0, 12).map(x => x['姓名'] + '/' + x['职务']).join('；') +
+        ' | 工商：' + (reg ? [reg['企业名称'], reg['法定代表人'], reg['注册资本'], reg['成立日期']].filter(Boolean).join(' / ') : '无');
       box.innerHTML = h;
     } catch (e) {
       box.innerHTML = `<div class="card fs12" style="color:#ff9a9a">查询失败：${esc(e.message)}<br><span class="dim3">检查网络或稍后再试</span></div>`;
