@@ -994,6 +994,9 @@
         <div class="group mb12">
           <div class="grow" data-act="notes"><span class="dim">${ic('note', 19)}</span><div class="li-t">我的笔记</div><div class="dim3 fs12">${Store.d.notes.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="favList"><span class="dim">${ic('star', 19)}</span><div class="li-t">知识收藏</div><div class="dim3 fs12">${Store.d.fav.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
+          <div class="grow" data-act="cloudOpen"><span class="dim">${ic('cfg', 19)}</span><div class="li-t">云端同步与 AI 报告</div>
+            <div class="dim3 fs12">${(window.CLOUD && CLOUD.cfg && CLOUD.cfg.token) ? '已连接' : '未配置'}</div>
+            <div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="shelfOpen"><span class="dim">${ic('book', 19)}</span><div class="li-t">我的书架</div><div class="dim3 fs12">站内阅读</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="go" data-to="watch"><span class="dim">${ic('wallet', 19)}</span><div class="li-t">持仓管理</div><div class="dim3 fs12">${Store.d.pos.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="posImport"><span class="dim">${ic('down', 19)}</span><div class="li-t">粘贴导入持仓</div><div class="dim3 fs12">从券商 App 复制</div><div class="li-arrow">${ic('right', 15)}</div></div>
@@ -2242,6 +2245,10 @@
     Store.save();
   }
 
+  /* 供 cloud.js 等外部模块调用 */
+  window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
+  window.GY_STORE = Store;
+
   const ACT = {
     go(el) {
       const to = el.dataset.to;
@@ -2453,6 +2460,50 @@
     rdTheme(el) { RD.theme = el.dataset.v; applyReaderStyle(); },
     searchHistClear() { Store.set('searchHist', []); const b = $('#searchHist'); if (b) b.innerHTML = '<div class="fs11 dim3" style="padding:6px 4px">暂无搜索记录</div>'; },
     searchHistRun(el) { const i = $('#sInput'); if (i) { i.value = el.dataset.kw; i.dispatchEvent(new Event('input', { bubbles: true })); } },
+    /* ---------- 云端同步 / 报告 ---------- */
+    cloudOpen() { CLOUD.sheet(); },
+    cloudClose() { closeSheet(); },
+    async cloudSave() {
+      const env = (($('#clEnv') || {}).value || '').trim();
+      const pass = (($('#clPass') || {}).value || '').trim();
+      if (!env) return toast('请填写环境 ID');
+      CLOUD.save({ env });
+      if (!pass) { toast('已保存环境 ID'); return; }
+      try { await CLOUD.verify(pass); toast('鉴权成功'); S.gen++; route(); }
+      catch (e) { toast('失败：' + e.message); }
+    },
+    async cloudVerify() {
+      const pass = (($('#clPass') || {}).value || '').trim();
+      if (!pass) return toast('请输入口令');
+      try { await CLOUD.verify(pass); closeSheet(); toast('鉴权成功'); S.gen++; route(); }
+      catch (e) { toast('失败：' + e.message, 3000); }
+    },
+    async cloudPush() {
+      try { const r = await CLOUD.push(); toast('已上传（' + new Date(r.at).toLocaleTimeString('zh-CN') + '）'); }
+      catch (e) { toast('上传失败：' + e.message, 3000); }
+    },
+    async cloudPull() {
+      try {
+        const d = await CLOUD.pull();
+        if (!d) return toast('云端还没有数据');
+        if (!confirm('用云端数据覆盖本机吗？（本机当前的自选/持仓/笔记会被替换）')) return;
+        const s = Store.d;
+        s.watch = d.watchlist || s.watch;
+        s.pos = d.positions || s.pos;
+        s.notes = d.notes || s.notes;
+        Store.save(); closeSheet(); toast('已恢复'); S.gen++; route();
+      } catch (e) { toast('拉取失败：' + e.message, 3000); }
+    },
+    async cloudReports() {
+      try {
+        const list = await CLOUD.reports();
+        openSheet(`<div class="sheet-hd"><div class="sheet-t">AI 报告</div><div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
+          ${list.length ? list.map(r => `<div class="note-card">
+            <div class="note-t">${esc(r.label || '报告')} · ${esc(r.date || '')}</div>
+            <div class="ai-doc mt8">${aiRich(r.content || '')}</div></div>`).join('')
+            : '<div class="fs12 dim3" style="padding:16px 0">还没有报告。云函数首次定时运行后（每天 08:05）会生成。</div>'}`);
+      } catch (e) { toast('读取失败：' + e.message, 3000); }
+    },
     aiChat() { toggleChat(); },
     chatClose() { closeChat(); },
     chatSend() { chatSend(); },
