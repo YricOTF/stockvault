@@ -322,7 +322,7 @@
       ${nav.map(t => `<div class="sb-item ${active === t.k ? 'on' : ''}" data-act="go" data-to="${t.k}" role="button">
         <span class="sb-ico">${ic(t.i, 20)}</span><span>${t.n}</span></div>`).join('')}
       <div class="sb-item" data-act="aiChat" role="button"><span class="sb-ico">${ic('flame', 20)}</span><span>AI 研究助手</span></div>
-      <div class="sb-item" data-act="search" role="button"><span class="sb-ico">${ic('search', 20)}</span><span>搜索标的</span></div>
+      <div class="sb-item" data-act="search" role="button"><span class="sb-ico">${ic('search', 20)}</span><span>搜索股票 / 公司</span></div>
       <div class="sb-foot">v${VER} · 数据来自东方财富<br>仅供个人研究，不构成投资建议</div>`;
   }
 
@@ -440,6 +440,31 @@
 
         <div class="sect g-span">
           <div class="idx-rail" id="homeIdx">${[1, 2, 3].map(() => `<div class="idx"><div class="skel skel-line" style="width:60px"></div><div class="skel" style="height:20px;width:80px;margin:6px 0"></div><div class="skel skel-line" style="width:46px;margin:0"></div></div>`).join('')}</div>
+        </div>
+
+        <div class="sect g-span">
+          <div class="row" style="gap:10px;align-items:stretch">
+            <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="qccOpen">
+              <div style="display:flex;justify-content:center;color:var(--gold)">${ic('search', 22)}</div>
+              <div class="fs12 b6" style="margin-top:7px">企业查询</div>
+              <div class="fs10 dim3" style="margin-top:2px">工商·董监高</div>
+            </button>
+            <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="shelfOpen">
+              <div style="display:flex;justify-content:center;color:var(--violet)">${ic('book', 22)}</div>
+              <div class="fs12 b6" style="margin-top:7px">我的书架</div>
+              <div class="fs10 dim3" style="margin-top:2px">站内阅读</div>
+            </button>
+            <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="cloudOpen">
+              <div style="display:flex;justify-content:center;color:var(--accent)">${ic('cfg', 22)}</div>
+              <div class="fs12 b6" style="margin-top:7px">云端 / 报告</div>
+              <div class="fs10 dim3" style="margin-top:2px">同步·AI 日报</div>
+            </button>
+            <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="notes">
+              <div style="display:flex;justify-content:center;color:var(--txt-2)">${ic('note', 22)}</div>
+              <div class="fs12 b6" style="margin-top:7px">我的笔记</div>
+              <div class="fs10 dim3" style="margin-top:2px">${Store.d.notes.length} 篇</div>
+            </button>
+          </div>
         </div>
 
         <div class="sect">
