@@ -91,6 +91,24 @@
       return made;
     },
 
+    /* ---------- 自动云存档：本地一保存，3 秒后自动上传 ---------- */
+    hookAutoSave() {
+      const S = window.GY_STORE;
+      if (!S || S.__cloudHooked) return;
+      const orig = S.save.bind(S);
+      let timer = null;
+      S.save = function () {
+        orig.apply(null, arguments);
+        if (!C.authed) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          C.push().then(() => { C.savedAt = Date.now(); })
+            .catch(() => { });
+        }, 3000);
+      };
+      S.__cloudHooked = true;
+    },
+
     sheet() {
       const c = this.cfg || {};
       const ui = window.GY_UI || {};
@@ -114,4 +132,5 @@
         <div class="fs10 dim3" style="line-height:1.7">同一个口令在任何设备上都是同一份数据；每天的第一次打开会自动生成日报（周一加周报、月初加月报）。</div>`);
     }
   });
+  window.CLOUD.hookAutoSave();
 })();
