@@ -1287,7 +1287,9 @@
     } catch (e) { }
   }
   function kpi(k, v, cls) {
-    return `<div class="kpi"><div class="kpi-k">${k}</div><div class="kpi-v ${cls || ''}">${v}</div></div>`;
+    const term = TERM_MAP[k];
+    const attr = term ? ` data-act="termPop" data-t="${esc(term)}" style="cursor:pointer"` : '';
+    return `<div class="kpi"${attr}><div class="kpi-k">${k}${term ? ' ⓘ' : ''}</div><div class="kpi-v ${cls || ''}">${v}</div></div>`;
   }
 
   async function loadChart(secid, gen) {
@@ -2454,6 +2456,11 @@
      ============================================================ */
   const TERMS = window.KB_TERMS || [];
   const TERM_CATS = ['全部'].concat(Array.from(new Set(TERMS.map(t => t.c))));
+  // 个股页指标 → 术语词典条目
+  const TERM_MAP = {
+    '市盈率': 'PE（市盈率）', '市净率': 'PB（市净率）', '换手率': '换手率',
+    '量比': '量比', '成交额': '成交额', '成交量': '成交量'
+  };
 
   function viewTerms(cat, kw) {
     S.termCat = cat || S.termCat || '全部';
@@ -2712,6 +2719,20 @@
     },
     qccOpen() { go('company'); },
     termCat(el) { S.termCat = el.dataset.c; viewTerms(S.termCat, S.termKw || ''); },
+    termPop(el) {
+      const want = el.dataset.t || '';
+      const t = TERMS.find(x => x.t === want) || TERMS.find(x => want.indexOf(x.t) >= 0 || x.t.indexOf(want) >= 0);
+      if (!t) return toast('词典里暂无该术语');
+      openSheet(`<div class="sheet-hd"><div class="sheet-t">${esc(t.t)}</div>
+          <div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
+        <div class="fs11 dim3 mb8">${esc(t.c)}</div>
+        <div class="fs13" style="line-height:1.85">${esc(t.d)}</div>
+        ${t.e ? `<div class="fs12 dim3 mt12" style="line-height:1.8;padding:11px 13px;background:var(--glass-2);border-radius:11px">${esc(t.e)}</div>` : ''}
+        <div class="btn-row mt12">
+          <button class="btn" data-act="termsOpen">查看完整词典</button>
+        </div>
+        <div style="height:6px"></div>`);
+    },
     termsOpen() { go('terms'); },
     stockQcc() {
       const q = S.stock && S.stock.data && S.stock.data.q;
