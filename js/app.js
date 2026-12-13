@@ -995,7 +995,7 @@
           <div class="grow" data-act="notes"><span class="dim">${ic('note', 19)}</span><div class="li-t">我的笔记</div><div class="dim3 fs12">${Store.d.notes.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="favList"><span class="dim">${ic('star', 19)}</span><div class="li-t">知识收藏</div><div class="dim3 fs12">${Store.d.fav.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="cloudOpen"><span class="dim">${ic('cfg', 19)}</span><div class="li-t">云端同步与 AI 报告</div>
-            <div class="dim3 fs12">${(window.CLOUD && CLOUD.cfg && CLOUD.cfg.token) ? '已连接' : '未配置'}</div>
+            <div class="dim3 fs12">${(window.CLOUD && CLOUD.authed) ? '已解锁' : '未配置'}</div>
             <div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="shelfOpen"><span class="dim">${ic('book', 19)}</span><div class="li-t">我的书架</div><div class="dim3 fs12">站内阅读</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="go" data-to="watch"><span class="dim">${ic('wallet', 19)}</span><div class="li-t">持仓管理</div><div class="dim3 fs12">${Store.d.pos.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
@@ -2463,21 +2463,23 @@
     /* ---------- 云端同步 / 报告 ---------- */
     cloudOpen() { CLOUD.sheet(); },
     cloudClose() { closeSheet(); },
-    async cloudSave() {
+    async cloudSave() { },
+    async cloudUnlock() {
       const env = (($('#clEnv') || {}).value || '').trim();
       const pass = (($('#clPass') || {}).value || '').trim();
-      if (!env) return toast('请填写环境 ID');
-      CLOUD.save({ env });
-      if (!pass) { toast('已保存环境 ID'); return; }
-      try { await CLOUD.verify(pass); toast('鉴权成功'); S.gen++; route(); }
-      catch (e) { toast('失败：' + e.message); }
+      if (!env || !pass) return toast('请填环境 ID 和口令');
+      try { await CLOUD.unlock(pass, env); closeSheet(); toast('已解锁云端'); S.gen++; route(); }
+      catch (e) { toast('失败：' + e.message, 3600); }
     },
-    async cloudVerify() {
-      const pass = (($('#clPass') || {}).value || '').trim();
-      if (!pass) return toast('请输入口令');
-      try { await CLOUD.verify(pass); closeSheet(); toast('鉴权成功'); S.gen++; route(); }
-      catch (e) { toast('失败：' + e.message, 3000); }
+    async cloudDaily() {
+      try {
+        const rep = await CLOUD.autoDaily(AI.chat, AI.ctxText());
+        closeSheet();
+        toast(rep && rep.length ? '已生成 ' + rep.length + ' 份报告' : '今天已生成过；换个股后再试');
+        S.gen++; route();
+      } catch (e) { toast('失败：' + e.message, 3600); }
     },
+    async cloudVerify() { },
     async cloudPush() {
       try { const r = await CLOUD.push(); toast('已上传（' + new Date(r.at).toLocaleTimeString('zh-CN') + '）'); }
       catch (e) { toast('上传失败：' + e.message, 3000); }
