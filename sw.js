@@ -1,7 +1,7 @@
 /* 老胡知识库 service worker
    策略：同源静态资源「网络优先，失败回落缓存」——保证更新即时生效，同时离线仍可打开。
    行情接口（跨域 JSONP）完全交给网络，不经过缓存。 */
-const V = 'v28';
+const V = 'v29';
 const SHELL = [
   './',
   './index.html',

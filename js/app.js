@@ -288,6 +288,7 @@
     if (r.seg === 'home') return viewHome();
     if (r.seg === 'shelf') return viewShelf();
     if (r.seg === 'company') return viewCompany();
+    if (r.seg === 'screen') return viewScreener();
     if (r.seg === 'terms') {
       const m = String(location.hash).match(/[?&]q=([^&]*)/);
       return viewTerms(null, m ? decodeURIComponent(m[1]) : '');
@@ -614,6 +615,7 @@
       `<div class="view market-grid">
         <div class="row g-span" style="gap:8px;overflow-x:auto;padding:0 2px 2px;scrollbar-width:none;margin-bottom:4px">
           <button class="chip" data-act="qccOpen">🏢 企业查询</button>
+          <button class="chip" data-act="screenOpen">🎯 选股器</button>
           <button class="chip" data-act="go" data-to="watch">⭐ 我的自选</button>
           <button class="chip" data-act="go" data-to="know">📚 知识库</button>
           <button class="chip" data-act="shelfOpen">📖 书架</button>
@@ -2700,6 +2702,102 @@
     }, 1600);
   }
 
+  /* ============================================================
+     选股器：行业板块 + 条件筛选
+     ============================================================ */
+  const SCREEN = { board: "", peMin: 5, peMax: 10, pbMax: "", mcapMin: "", data: null };
+
+  function viewScreener() {
+    paint(topbar("选股器", {
+      back: true,
+      sub: `<span>行业板块 + 条件筛选</span><span class="sp"></span><span class="dim3">数据来自东方财富</span>`
+    }) + `<div class="view">
+      <div class="card mb12">
+        <div class="fs11 dim3 mb8">① 选择行业板块</div>
+        <div id="scIndustries" class="row" style="flex-wrap:wrap;gap:8px;max-height:150px;overflow-y:auto">正在加载…</div>
+        <div class="sep"></div>
+        <div class="fs11 dim3 mb8">② 设置条件</div>
+        <div class="g2" style="gap:9px">
+          <div><div class="fs10 dim3">市盈率 ≥</div><input class="input" id="scPeMin" type="number" inputmode="decimal" value="${SCREEN.peMin}" placeholder="5"></div>
+          <div><div class="fs10 dim3">市盈率 ≤</div><input class="input" id="scPeMax" type="number" inputmode="decimal" value="${SCREEN.peMax}" placeholder="10"></div>
+          <div><div class="fs10 dim3">市净率 ≤</div><input class="input" id="scPbMax" type="number" inputmode="decimal" value="${SCREEN.pbMax}" placeholder="不限"></div>
+          <div><div class="fs10 dim3">总市值 ≥（亿）</div><input class="input" id="scMcap" type="number" inputmode="decimal" value="${SCREEN.mcapMin}" placeholder="不限"></div>
+        </div>
+        <div class="btn-row mt12">
+          <button class="btn primary" data-act="scRun">开始筛选</button>
+          <button class="btn" data-act="scAi">让 AI 解读</button>
+        </div>
+      </div>
+      <div id="screenBox">${emptyBox("选一个行业再点开始筛选", "例如：行业选「非金属材料」，市盈率 5–10")}</div>
+    </div>`, "market", true);
+    loadIndustries();
+  }
+
+  async function loadIndustries() {
+    const box = $("#scIndustries");
+    if (!box) return;
+    try {
+      if (!S.industries) {
+        const r = await api.clist({ fs: "m:90+t:2", fid: "f3", po: 1, pz: 100 });
+        S.industries = (r.list || []).filter(x => /^BK/.test(x.code));
+      }
+      const list = S.industries.slice(0, 80);
+      box.innerHTML = list.map(x => `<button class="chip ${SCREEN.board === x.code ? "on" : ""}" data-act="scPick" data-c="${x.code}" data-n="${esc(x.name)}">${esc(x.name)}</button>`).join("");
+    } catch (e) {
+      box.innerHTML = `<span class="fs12 dim3">行业列表加载失败</span>`;
+    }
+  }
+
+  async function runScreen() {
+    const box = $("#screenBox");
+    if (!SCREEN.board) return toast("先选一个行业板块");
+    SCREEN.peMin = numOrNull($("#scPeMin"));
+    SCREEN.peMax = numOrNull($("#scPeMax"));
+    SCREEN.pbMax = numOrNull($("#scPbMax"));
+    SCREEN.mcapMin = numOrNull($("#scMcap"));
+    box.innerHTML = `<div class="card"><div class="row"><div class="typing"><i></i><i></i><i></i></div><div class="fs12 dim3" style="margin-left:8px">正在筛选…</div></div></div>`;
+    try {
+      let all = [], total = 0;
+      for (let pn = 1; pn <= 4; pn++) {
+        const r = await api.clist({ fs: "b:" + SCREEN.board, fid: "f3", po: 1, pz: 100, pn });
+        total = r.total || all.length;
+        all = all.concat(r.list || []);
+        if (all.length >= total || (r.list || []).length < 100) break;
+      }
+      const f = SCREEN;
+      const list = all.filter(x => {
+        const pe = x.pe;
+        if (f.peMin != null && (pe == null || pe < f.peMin)) return false;
+        if (f.peMax != null && (pe == null || pe > f.peMax)) return false;
+        if (f.pbMax != null && (x.pb == null || x.pb > f.pbMax)) return false;
+        if (f.mcapMin != null && (x.mcap == null || x.mcap < f.mcapMin * 1e8)) return false;
+        return true;
+      }).sort((a, b) => (a.pe == null ? 1e9 : a.pe) - (b.pe == null ? 1e9 : b.pe));
+      SCREEN.data = list;
+      if (!list.length) { box.innerHTML = emptyBox("没有符合条件的股票", `该行业共 ${total} 只，放宽条件再试`); return; }
+      box.innerHTML = `<div class="sect-hd"><div class="sect-t">命中 <b>${list.length}</b> 只</div><div class="sect-x">行业共 ${total} 只</div></div>`
+        + list.slice(0, 60).map((x, i) => `<div class="li" data-act="stock" data-s="${x.secid}" data-n="${esc(x.name)}" data-c="${esc(x.code)}">
+            <div style="width:22px;flex:none" class="fs11 dim3">${i + 1}</div>
+            <div style="flex:1;min-width:0"><div class="li-t">${esc(x.name)}</div>
+              <div class="li-s">${esc(x.code)} · PE ${x.pe == null ? "—" : x.pe.toFixed(1)} · PB ${x.pb == null ? "—" : x.pb.toFixed(2)} · 市值 ${F.cap(x.mcap)}</div></div>
+            <div class="tr"><div class="${F.cls(x.pct)} num b6">${F.pct(x.pct)}</div>
+              <div class="fs11 dim3 num">${x.price == null ? "—" : x.price.toFixed(2)}</div></div>
+            <button class="chip" data-act="addHot" data-s="${x.secid}" data-n="${esc(x.name)}" data-c="${esc(x.code)}">+ 自选</button>
+          </div>`).join("")
+        + (list.length > 60 ? `<div class="fs11 dim3 tc mt8">仅显示前 60 只</div>` : "")
+        + `<div class="fs10 dim3 mt12">筛选口径：东财实时行情 · PE 为动态市盈率 · 亏损股 PE 显示为空会被排除</div>`;
+    } catch (e) {
+      box.innerHTML = `<div class="card fs12" style="color:#ff9a9a">筛选失败：${esc(e.message)}</div>`;
+    }
+  }
+
+  function numOrNull(el) {
+    const v = el ? String(el.value).trim() : "";
+    if (!v) return null;
+    const n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
   window.GY_STORE = Store;
 
@@ -2939,6 +3037,17 @@
         <div style="height:6px"></div>`);
     },
     termsOpen() { go('terms'); },
+    screenOpen() { go('screen'); },
+    scPick(el) { SCREEN.board = el.dataset.c; S.screenBoardName = el.dataset.n; loadIndustries(); },
+    scRun() { runScreen(); },
+    scAi() {
+      const list = (SCREEN.data || []).slice(0, 15);
+      if (!list.length) return toast('先筛选出结果');
+      const name = S.screenBoardName || '该行业';
+      const rows = list.map(x => x.name + '(' + x.code + ') PE ' + (x.pe == null ? '—' : x.pe.toFixed(1)) + ' PB ' + (x.pb == null ? '—' : x.pb.toFixed(2)) + ' 市值 ' + F.cap(x.mcap) + ' 涨跌 ' + F.pct(x.pct)).join('；');
+      openChat();
+      setTimeout(() => chatSend('我在「' + name + '」行业里按市盈率 ' + (SCREEN.peMin == null ? '不限' : SCREEN.peMin) + '–' + (SCREEN.peMax == null ? '不限' : SCREEN.peMax) + ' 筛出这些股票：' + rows + '。请分析这批股票的共同特征、可能存在哪些估值陷阱，并给出我应该重点核实的三件事。'), 400);
+    },
     copyTitle() {
       const el = document.querySelector('.art-t') || document.querySelector('.tb-title');
       const raw = el ? String(el.textContent || '').trim() : '';

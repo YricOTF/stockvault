@@ -361,10 +361,11 @@ const GY = (window.GY = {});
       const fid = opt.fid || 'f3';
       const po = opt.po === 0 ? 0 : 1;
       const pz = opt.pz || 20;
+      const pn = opt.pn || 1;
       const fields = 'f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f13,f14,f15,f16,f17,f18,f20,f21,f23,f62,f115,f128,f140';
-      const key = `cl:${fs}:${fid}:${po}:${pz}`;
+      const key = `cl:${fs}:${fid}:${po}:${pz}:${pn}`;
       return fetchCached(key, 25000, async () => {
-        const url = `${EM}/api/qt/clist/get?pn=1&pz=${pz}&po=${po}&np=1&fltt=2&invt=2&fid=${fid}&fs=${fs}&fields=${fields}&ut=${UTC}`;
+        const url = `${EM}/api/qt/clist/get?pn=${pn}&pz=${pz}&po=${po}&np=1&fltt=2&invt=2&fid=${fid}&fs=${fs}&fields=${fields}&ut=${UTC}`;
         const d = await jsonp(url);
         const arr = (d && d.data && d.data.diff) || [];
         return {
