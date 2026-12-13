@@ -283,6 +283,7 @@
     const sub = r.seg === 's' || r.seg === 'article' || r.seg === 'notes' || r.seg === 'note' || (r.seg === 'know' && r.parts[1]);
     if (r.seg === 'market') return viewMarket();
     if (r.seg === 'home') return viewHome();
+    if (r.seg === 'shelf') return viewShelf();
     if (r.seg === 'watch') return viewWatch();
     if (r.seg === 'know') {
       if (r.parts[1]) return viewSection(r.parts[1]);
@@ -940,6 +941,11 @@
         </div>
         <div class="art-body mt16">${md(a.body)}</div>
         ${a.link ? `<div class="art-foot">
+          <div class="fs11 dim3 mb8">站内阅读</div>
+          <div class="row mb12" style="gap:8px">
+            <button class="btn sm" style="flex:1" data-act="shelfOpen">${ic('book', 15)} 我的书架</button>
+            <button class="btn sm" style="flex:1" data-act="shelfImport">${ic('up', 15)} 导入文本</button>
+          </div>
           <div class="fs11 dim3 mb8">阅读与购买（新窗口打开）</div>
           <div class="row" style="gap:8px;flex-wrap:wrap">
             <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.douban)}" target="_blank" rel="noopener">豆瓣条目</a>
@@ -988,6 +994,7 @@
         <div class="group mb12">
           <div class="grow" data-act="notes"><span class="dim">${ic('note', 19)}</span><div class="li-t">我的笔记</div><div class="dim3 fs12">${Store.d.notes.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="favList"><span class="dim">${ic('star', 19)}</span><div class="li-t">知识收藏</div><div class="dim3 fs12">${Store.d.fav.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
+          <div class="grow" data-act="shelfOpen"><span class="dim">${ic('book', 19)}</span><div class="li-t">我的书架</div><div class="dim3 fs12">站内阅读</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="go" data-to="watch"><span class="dim">${ic('wallet', 19)}</span><div class="li-t">持仓管理</div><div class="dim3 fs12">${Store.d.pos.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="posImport"><span class="dim">${ic('down', 19)}</span><div class="li-t">粘贴导入持仓</div><div class="dim3 fs12">从券商 App 复制</div><div class="li-arrow">${ic('right', 15)}</div></div>
         </div>
@@ -2047,17 +2054,30 @@
       }, 180));
       return;
     }
-    body.innerHTML = `<div class="fs11 dim3 mb8" style="padding-left:4px">热门标的</div>
+    const histHTML = () => {
+      const h = Store.d.set.searchHist || [];
+      return `<div class="row mb8" style="padding-left:4px"><div class="fs11 dim3" style="flex:1">搜索记录</div>
+          ${h.length ? `<button class="chip" style="padding:4px 10px;font-size:11px" data-act="searchHistClear">清空</button>` : ''}</div>
+        <div class="row" id="searchHist" style="flex-wrap:wrap;gap:8px;margin-bottom:16px">${h.length
+          ? h.map(k => `<button class="chip" data-act="searchHistRun" data-kw="${esc(k)}">${esc(k)}</button>`).join('')
+          : '<div class="fs11 dim3" style="padding:6px 4px">暂无搜索记录</div>'}</div>`;
+    };
+    const hotHTML = () => `<div class="fs11 dim3 mb8" style="padding-left:4px">热门标的（支持繁体输入）</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${HOT.map(h => `<button class="chip" data-act="addHot" data-s="${h.secid}" data-n="${esc(h.name)}" data-c="${h.code}">${esc(h.name)}</button>`).join('')}</div>`;
+    body.innerHTML = histHTML() + hotHTML();
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') pushSearchHist(inp.value); });
     inp.addEventListener('input', GY.debounce(async () => {
       const kw = inp.value.trim();
-      if (!kw) return;
+      if (!kw) { body.innerHTML = histHTML() + hotHTML(); return; }
       body.innerHTML = skelList(3);
-      const list = await api.suggest(kw);
-      if (!list.length) { body.innerHTML = emptyBox('没找到相关标的', '试试完整代码或名称'); return; }
+      let list = await api.suggest(kw);
+      const simp = t2s(kw);
+      if (!list.length && simp !== kw) list = await api.suggest(simp);
+      if (!list.length) { body.innerHTML = emptyBox('没找到相关标的', '试试完整代码或名称（繁体已自动转换）'); return; }
       body.innerHTML = list.map(x => `<div class="qrow" style="margin-bottom:8px" data-act="stock" data-s="${x.secid}" data-n="${esc(x.name)}" data-c="${esc(x.code)}">
         <div style="flex:1;min-width:0"><div class="qname">${esc(x.name)} ${mkTag(x.mk)}</div><div class="qcode">${esc(x.code)} · ${esc(x.type || '')}</div></div>
-        <div class="li-arrow">${ic('right', 16)}</div></div>`).join('');
+        <div class="li-arrow">${ic('right', 16)}</div></div>`).join('') +
+        (simp !== kw ? `<div class="fs11 dim3 mt8 tr">已按简体「${esc(simp)}」检索</div>` : '');
     }, 260));
   }
   function closeSearch() { const w = $('#searchWrap'); if (w) w.remove(); }
@@ -2065,6 +2085,163 @@
   /* ============================================================
      事件
      ============================================================ */
+  /* ============================================================
+     书架 + 站内阅读器（自有文件导入 / 公版古文）
+     ============================================================ */
+  const PUBLIC_BOOKS = [
+    {
+      id: 'pb01', t: '师说', a: '韩愈', tag: '公版古文',
+      text: `古之学者必有师。师者，所以传道受业解惑也。人非生而知之者，孰能无惑？惑而不从师，其为惑也，终不解矣。生乎吾前，其闻道也固先乎吾，吾从而师之；生乎吾后，其闻道也亦先乎吾，吾从而师之。吾师道也，夫庸知其年之先后生于吾乎？是故无贵无贱，无长无少，道之所存，师之所存也。\n\n嗟乎！师道之不传也久矣！欲人之无惑也难矣！古之圣人，其出人也远矣，犹且从师而问焉；今之众人，其下圣人也亦远矣，而耻学于师。是故圣益圣，愚益愚。圣人之所以为圣，愚人之所以为愚，其皆出于此乎？\n\n爱其子，择师而教之；于其身也，则耻师焉，惑矣。彼童子之师，授之书而习其句读者，非吾所谓传其道解其惑者也。句读之不知，惑之不解，或师焉，或不焉，小学而大遗，吾未见其明也。\n\n巫医乐师百工之人，不耻相师。士大夫之族，曰师曰弟子云者，则群聚而笑之。问之，则曰："彼与彼年相若也，道相似也。位卑则足羞，官盛则近谀。"呜呼！师道之不复可知矣。巫医乐师百工之人，君子不齿，今其智乃反不能及，其可怪也欤！\n\n圣人无常师。孔子师郯子、苌弘、师襄、老聃。郯子之徒，其贤不及孔子。孔子曰：三人行，则必有我师。是故弟子不必不如师，师不必贤于弟子，闻道有先后，术业有专攻，如是而已。\n\n李氏子蟠，年十七，好古文，六艺经传皆通习之，不拘于时，学于余。余嘉其能行古道，作《师说》以贻之。`
+    },
+    {
+      id: 'pb02', t: '岳阳楼记', a: '范仲淹', tag: '公版古文',
+      text: `庆历四年春，滕子京谪守巴陵郡。越明年，政通人和，百废具兴。乃重修岳阳楼，增其旧制，刻唐贤今人诗赋于其上。属予作文以记之。\n\n予观夫巴陵胜状，在洞庭一湖。衔远山，吞长江，浩浩汤汤，横无际涯；朝晖夕阴，气象万千。此则岳阳楼之大观也，前人之述备矣。然则北通巫峡，南极潇湘，迁客骚人，多会于此，览物之情，得无异乎？\n\n若夫淫雨霏霏，连月不开，阴风怒号，浊浪排空；日星隐曜，山岳潜形；商旅不行，樯倾楫摧；薄暮冥冥，虎啸猿啼。登斯楼也，则有去国怀乡，忧谗畏讥，满目萧然，感极而悲者矣。\n\n至若春和景明，波澜不惊，上下天光，一碧万顷；沙鸥翔集，锦鳞游泳；岸芷汀兰，郁郁青青。而或长烟一空，皓月千里，浮光跃金，静影沉璧，渔歌互答，此乐何极！登斯楼也，则有心旷神怡，宠辱偕忘，把酒临风，其喜洋洋者矣。\n\n嗟夫！予尝求古仁人之心，或异二者之为，何哉？不以物喜，不以己悲；居庙堂之高则忧其民；处江湖之远则忧其君。是进亦忧，退亦忧。然则何时而乐耶？其必曰"先天下之忧而忧，后天下之乐而乐"乎。噫！微斯人，吾谁与归？时六年九月十五日。`
+    },
+    {
+      id: 'pb03', t: '陋室铭', a: '刘禹锡', tag: '公版古文',
+      text: `山不在高，有仙则名。水不在深，有龙则灵。斯是陋室，惟吾德馨。苔痕上阶绿，草色入帘青。谈笑有鸿儒，往来无白丁。可以调素琴，阅金经。无丝竹之乱耳，无案牍之劳形。南阳诸葛庐，西蜀子云亭。孔子云：何陋之有？`
+    },
+    {
+      id: 'pb04', t: '清静经', a: '传为葛玄录', tag: '公版道家',
+      text: `老君曰：大道无形，生育天地；大道无情，运行日月；大道无名，长养万物；吾不知其名，强名曰道。\n\n夫道者：有清有浊，有动有静；天清地浊，天动地静。男清女浊，男动女静。降本流末，而生万物。清者浊之源，动者静之基。人能常清静，天地悉皆归。\n\n夫人神好清，而心扰之；人心好静，而欲牵之。常能遣其欲，而心自静；澄其心，而神自清。自然六欲不生，三毒消灭。所以不能者，为心未澄，欲未遣也。\n\n能遣之者，内观其心，心无其心；外观其形，形无其形；远观其物，物无其物。三者既悟，唯见于空。观空亦空，空无所空；所空既无，无无亦无；无无既无，湛然常寂。寂无所寂，欲岂能生？欲既不生，即是真静。真常应物，真常得性；常应常静，常清静矣。\n\n如此清静，渐入真道；既入真道，名为得道，虽名得道，实无所得；为化众生，名为得道；能悟之者，可传圣道。\n\n老君曰：上士无争，下士好争；上德不德，下德执德。执著之者，不明道德。众生所以不得真道者，为有妄心。既有妄心，即惊其神；既惊其神，即著万物；即著万物，即生贪求；既生贪求，即是烦恼；烦恼妄想，忧苦身心，便遭浊辱，流浪生死，常沉苦海，永失真道。真常之道，悟者自得，得悟道者，常清静矣。`
+    }
+  ];
+
+  function shelfBooks() {
+    Store.d.shelf = Store.d.shelf || [];
+    return Store.d.shelf;
+  }
+  function allBooks() {
+    const mine = shelfBooks().map(b => Object.assign({ own: true }, b));
+    const pub = PUBLIC_BOOKS.map(b => Object.assign({ own: false }, b));
+    return pub.concat(mine);
+  }
+
+  function viewShelf() {
+    const books = allBooks();
+    paint(topbar('我的书架', {
+      back: true,
+      sub: `<span>站内阅读 · 进度自动保存</span><span class="sp"></span><span class="dim3">${books.length} 本</span>`,
+      right: `<button class="tb-btn" data-act="shelfImport" aria-label="导入">${ic('plus', 20)}</button>`
+    }) + `<div class="view">
+      <button class="btn primary mb12" data-act="shelfImport">${ic('up', 16)} 导入本地文件（.txt / .md）</button>
+      <div class="fs11 dim3" style="line-height:1.7;padding:0 4px 12px">
+        导入的正文只存在你手机里，不上传服务器。<b>受版权保护的整书无法在站内分发</b>，可用「书单」里的官方免费入口在浏览器中阅读，或把自己合法获得的文本导入书架。
+      </div>
+      ${books.map(b => `<div class="li" data-act="readerOpen" data-id="${b.id}">
+        <div style="flex:1;min-width:0">
+          <div class="li-t">${esc(b.t)}</div>
+          <div class="li-s">${esc(b.a || '未知作者')} · ${esc(b.tag || (b.own ? '我的文件' : '公版'))} · ${String(b.text || '').length} 字</div>
+        </div>
+        <div class="li-arrow">${ic('right', 16)}</div></div>`).join('')}
+    </div>`, 'know', true);
+  }
+
+  function importBook() {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.txt,.md,text/plain,text/markdown';
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 1.2 * 1024 * 1024) { toast('文件太大（>1.2MB），请拆分后导入'); return; }
+      const rd = new FileReader();
+      rd.onload = () => {
+        const text = String(rd.result || '').replace(/\r\n/g, '\n');
+        if (!text.trim()) return toast('文件没有内容');
+        const id = 'my' + Date.now().toString(36);
+        shelfBooks().push({ id, t: f.name.replace(/\.(txt|md)$/i, ''), a: '本地文件', tag: '导入', text: text.slice(0, 400000) });
+        Store.save();
+        toast('已加入书架');
+        S.gen++; route();
+      };
+      rd.readAsText(f, 'utf-8');
+    });
+    inp.click();
+  }
+
+  const RD = { size: 17, lh: 2.0, theme: 'auto', id: null };
+  function openReader(id) {
+    const b = allBooks().find(x => x.id === id);
+    if (!b) return;
+    RD.id = id;
+    const prog = (Store.d.readPos || {})[id] || 0;
+    const wrap = document.createElement('div');
+    wrap.className = 'reader';
+    wrap.id = 'reader';
+    wrap.innerHTML = `<div class="rd-hd">
+        <button class="tb-btn plain" data-act="readerClose">${ic('back', 22)}</button>
+        <div style="flex:1;min-width:0"><div class="rd-t">${esc(b.t)}</div><div class="rd-s">${esc(b.a || '')}</div></div>
+        <button class="tb-btn" data-act="readerCfg">${ic('cfg', 20)}</button>
+      </div>
+      <div class="rd-body" id="rdBody">
+        ${String(b.text || '').split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}
+        <div class="rd-end">— 全文完 —</div>
+      </div>
+      <div class="rd-ft"><div class="rd-bar"><i id="rdBar"></i></div><div class="rd-pct" id="rdPct">${Math.round(prog * 100)}%</div></div>`;
+    document.body.appendChild(wrap);
+    const body = wrap.querySelector('#rdBody');
+    body.scrollTop = prog * (body.scrollHeight - body.clientHeight);
+    const upd = () => {
+      const max = body.scrollHeight - body.clientHeight;
+      const p = max > 0 ? body.scrollTop / max : 0;
+      const bar = wrap.querySelector('#rdBar'); if (bar) bar.style.width = (p * 100) + '%';
+      const pct = wrap.querySelector('#rdPct'); if (pct) pct.textContent = Math.round(p * 100) + '%';
+      Store.d.readPos = Store.d.readPos || {};
+      Store.d.readPos[id] = Math.min(1, Math.max(0, p));
+      clearTimeout(wrap._t); wrap._t = setTimeout(() => Store.save(), 400);
+    };
+    body.addEventListener('scroll', upd);
+    upd();
+    applyReaderStyle();
+  }
+  function applyReaderStyle() {
+    const w = document.getElementById('reader');
+    if (!w) return;
+    w.style.setProperty('--rd-size', RD.size + 'px');
+    w.style.setProperty('--rd-lh', String(RD.lh));
+    w.dataset.rdtheme = RD.theme;
+  }
+  function closeReader() {
+    const w = document.getElementById('reader');
+    if (w) w.remove();
+    Store.save();
+  }
+  function readerCfg() {
+    openSheet(`<div class="sheet-hd"><div class="sheet-t">阅读设置</div><div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
+      <div class="fs11 dim3 mb8">字号</div>
+      <div class="seg mb12"><button data-act="rdSize" data-v="-1">A−</button><button data-act="rdSize" data-v="0">标准</button><button data-act="rdSize" data-v="1">A+</button></div>
+      <div class="fs11 dim3 mb8">行距</div>
+      <div class="seg mb12"><button data-act="rdLh" data-v="-1">紧</button><button data-act="rdLh" data-v="0">中</button><button data-act="rdLh" data-v="1">松</button></div>
+      <div class="fs11 dim3 mb8">底色</div>
+      <div class="seg"><button data-act="rdTheme" data-v="auto">跟随系统</button><button data-act="rdTheme" data-v="sepia">米黄</button><button data-act="rdTheme" data-v="dark">夜间</button></div>
+      <div style="height:10px"></div>`);
+  }
+
+  /* ============================================================
+     搜索：历史记录 + 繁体转简体
+     ============================================================ */
+  const T2S_PAIRS = '國国學学經经現现務务發发體体價价買买賣卖產产業业資资銀银錢钱開开關关東东車车長长馬马鳥鸟魚鱼龍龙門门話话說说請请謝謝愛爱戀恋歡欢樂乐戲戏艺藝術术書书報报紙纸筆笔畫画圖图題题風风雲云電电氣气機机網网絡络軟软電电脑脑貿贸運运輸输鐵铁鋼钢礦矿農农漁渔藥药醫医險险債债貸贷匯汇歐欧亞亚灣湾臺台區区縣县鄉乡運运動动遊游傳传統统歷历歲岁萬万億亿兩两隻只個个們们這这來来時时後后裡里為为對对與与將将從从會会現现當当實際际經濟济企業业銀银行银行銀行银行農业業農園园廠厂員员總总專专線线設设計计標标準准許许證证監监審审稅税費费額额紅红綠绿藍蓝黃黄鐘钟錶表檯台矽硅';
+  let T2S_MAP = null;
+  function buildT2S() {
+    T2S_MAP = {};
+    for (let i = 0; i + 1 < T2S_PAIRS.length; i += 2) T2S_MAP[T2S_PAIRS[i]] = T2S_PAIRS[i + 1];
+  }
+  function t2s(str) {
+    if (!T2S_MAP) buildT2S();
+    let out = '';
+    for (const ch of String(str || '')) out += T2S_MAP[ch] || ch;
+    return out;
+  }
+  function pushSearchHist(kw) {
+    kw = String(kw || '').trim();
+    if (!kw) return;
+    const h = (Store.d.set.searchHist || []).filter(x => x !== kw);
+    h.unshift(kw);
+    Store.d.set.searchHist = h.slice(0, 12);
+    Store.save();
+  }
+
   const ACT = {
     go(el) {
       const to = el.dataset.to;
@@ -2082,7 +2259,12 @@
     searchClose() { closeSearch(); },
     sheetClose() { closeSheet(); },
     refresh() { const r = parseHash(); S.gen++; clearTimers(); route(); toast('已刷新'); },
-    stock(el) { openSearchCloseSafe(); go('s/' + el.dataset.s); },
+    stock(el) {
+      const si = $('#sInput');
+      if (si && si.value.trim()) pushSearchHist(si.value);
+      openSearchCloseSafe();
+      go('s/' + el.dataset.s);
+    },
     addHot(el) {
       const s = el.dataset.s;
       Store.addWatch({ secid: s, code: el.dataset.c, name: el.dataset.n });
@@ -2261,6 +2443,16 @@
     },
     aiRun() { aiRun(); },
     voice(el) { startVoice(el); },
+    shelfOpen() { go('shelf'); },
+    shelfImport() { importBook(); },
+    readerOpen(el) { openReader(el.dataset.id); },
+    readerClose() { closeReader(); },
+    readerCfg() { readerCfg(); },
+    rdSize(el) { const v = +el.dataset.v; RD.size = v === 0 ? 17 : Math.max(13, Math.min(25, RD.size + v)); applyReaderStyle(); },
+    rdLh(el) { const v = +el.dataset.v; RD.lh = v === 0 ? 2.0 : Math.max(1.4, Math.min(2.6, +(RD.lh + v * 0.15).toFixed(2))); applyReaderStyle(); },
+    rdTheme(el) { RD.theme = el.dataset.v; applyReaderStyle(); },
+    searchHistClear() { Store.set('searchHist', []); const b = $('#searchHist'); if (b) b.innerHTML = '<div class="fs11 dim3" style="padding:6px 4px">暂无搜索记录</div>'; },
+    searchHistRun(el) { const i = $('#sInput'); if (i) { i.value = el.dataset.kw; i.dispatchEvent(new Event('input', { bubbles: true })); } },
     aiChat() { toggleChat(); },
     chatClose() { closeChat(); },
     chatSend() { chatSend(); },
