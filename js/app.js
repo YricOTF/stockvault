@@ -1808,6 +1808,31 @@
       return L.join('\n');
     },
 
+    async liveCtx(text) {
+      try {
+        var codes = (String(text).match(/(?<!\d)\d{6}(?!\d)/g) || []).slice(0, 3);
+        var cands = codes.slice();
+        if (!cands.length) {
+          var words = String(text).match(/[\u4e00-\u9fa5]{2,8}|[A-Za-z]{2,6}/g) || [];
+          for (var wi = 0; wi < words.slice(0, 8).length; wi++) {
+            try {
+              var hit = await api.suggest(words[wi]);
+              if (hit && hit.length && hit[0].secid) { cands.push(hit[0].secid); break; }
+            } catch (e) { }
+          }
+        }
+        var out = [];
+        for (var ci = 0; ci < cands.slice(0, 2).length; ci++) {
+          var secid = /^\d{6}$/.test(String(cands[ci])) ? GY.guessSecid(cands[ci]) : cands[ci];
+          if (!secid) continue;
+          try {
+            var q = await api.quote(secid);
+            if (q && q.name) out.push(q.name + "(" + q.code + ") 现价 " + q.price + " 涨跌 " + F.pct(q.pct) + " 最高 " + q.high + " 最低 " + q.low + " 成交额 " + F.amt(q.amount) + " 换手 " + q.turnover + "% PE " + (q.pe == null ? "无" : q.pe) + " PB " + q.pb);
+          } catch (e) { }
+        }
+        return out.length ? "【刚刚获取的实时行情】" + out.join("；") : "";
+      } catch (e) { return ""; }
+    },
     async chat(messages) {
       const key = (Store.d.set.aiKey || '').trim();
       if (!key) throw new Error('还没有配置 API Key。请到「我的 → AI 研究助手」填入 DeepSeek Key。');
@@ -1937,6 +1962,7 @@
       if (ctx) msgs.push({ role: 'system', content: '当前讨论股票的真实数据：\n' + ctx });
       const pc = AI.pageCtx ? AI.pageCtx() : '';
       if (pc) msgs.push({ role: 'system', content: pc });
+      try { var live = await AI.liveCtx(q); if (live) msgs.push({ role: 'system', content: live }); } catch (e) { }
       CH.msgs.slice(-8).forEach(m => msgs.push({ role: m.role, content: m.content }));
       const ans = await AI.chat(msgs);
       tip.remove();
