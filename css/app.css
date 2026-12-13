@@ -949,3 +949,9 @@ button:active{transform:scale(.96)}
   font-size:12.5px;font-weight:600;color:var(--accent);background:var(--accent-dim);
   box-shadow:inset 0 0 0 .5px rgba(91,149,255,.3)}
 .reader .rd-ext:active{opacity:.75}
+
+/* 左下角遮挡修复：侧栏页脚不与底栏重叠 */
+.sb-foot{padding-bottom:28px!important}
+@media (min-width:900px){ .tabbar{display:none!important} .sb-foot{padding-bottom:18px} }
+@media (max-width:899px){ .sidebar{display:none!important} }
+.toast{bottom:calc(var(--tabbar-h) + var(--safe-b) + 26px)}
