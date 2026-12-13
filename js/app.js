@@ -288,6 +288,10 @@
     if (r.seg === 'home') return viewHome();
     if (r.seg === 'shelf') return viewShelf();
     if (r.seg === 'company') return viewCompany();
+    if (r.seg === 'terms') {
+      const m = String(location.hash).match(/[?&]q=([^&]*)/);
+      return viewTerms(null, m ? decodeURIComponent(m[1]) : '');
+    }
     if (r.seg === 'watch') return viewWatch();
     if (r.seg === 'know') {
       if (r.parts[1]) return viewSection(r.parts[1]);
@@ -456,6 +460,11 @@
               <div style="display:flex;justify-content:center;color:var(--violet)">${ic('book', 22)}</div>
               <div class="fs12 b6" style="margin-top:7px">我的书架</div>
               <div class="fs10 dim3" style="margin-top:2px">站内阅读</div>
+            </button>
+            <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="termsOpen">
+              <div style="display:flex;justify-content:center;color:var(--accent)">${ic('book', 22)}</div>
+              <div class="fs12 b6" style="margin-top:7px">术语词典</div>
+              <div class="fs10 dim3" style="margin-top:2px">${(window.KB_TERMS || []).length} 条</div>
             </button>
             <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="cloudOpen">
               <div style="display:flex;justify-content:center;color:var(--accent)">${ic('cfg', 22)}</div>
@@ -909,7 +918,7 @@
     }) +
       `<div class="view">
         <div class="row" style="gap:8px;overflow-x:auto;padding:0 2px 10px;scrollbar-width:none">
-          <button class="chip" data-act="kbSearch">🔍 搜索知识</button>
+          <button class="chip" data-act="termsOpen">📖 术语词典</button>
           <button class="chip" data-act="shelfOpen">📖 我的书架</button>
           <button class="chip" data-act="favList">⭐ 收藏夹</button>
           <button class="chip" data-act="qccOpen">🏢 企业查询</button>
@@ -2440,6 +2449,45 @@
     }
   }
 
+  /* ============================================================
+     股票术语词典
+     ============================================================ */
+  const TERMS = window.KB_TERMS || [];
+  const TERM_CATS = ['全部'].concat(Array.from(new Set(TERMS.map(t => t.c))));
+
+  function viewTerms(cat, kw) {
+    S.termCat = cat || S.termCat || '全部';
+    const q = (kw == null ? (S.termKw || '') : kw).trim();
+    S.termKw = q;
+    let list = TERMS;
+    if (S.termCat !== '全部') list = list.filter(t => t.c === S.termCat);
+    if (q) {
+      const low = q.toLowerCase(), low2 = t2s(q).toLowerCase();
+      list = list.filter(t => (t.t + t.d + (t.e || '')).toLowerCase().indexOf(low) >= 0 ||
+        (t.t + t.d + (t.e || '')).toLowerCase().indexOf(low2) >= 0);
+    }
+    paint(topbar('股票术语词典', {
+      back: true,
+      sub: `<span>${TERMS.length} 条 · 用人话说清</span><span class="sp"></span><span class="dim3">${list.length} 条命中</span>`
+    }) + `<div class="view">
+      <div class="field" style="margin-bottom:10px">
+        <input class="input" id="termQ" placeholder="搜术语：PE / 换手率 / 涨停 / 商誉…" value="${esc(q)}"
+          oninput="(function(v){window.__termTimer&&clearTimeout(window.__termTimer);window.__termTimer=setTimeout(function(){location.hash='#/terms?q='+encodeURIComponent(v)},320)})(this.value)">
+      </div>
+      <div class="row" style="gap:8px;overflow-x:auto;padding:0 2px 12px;scrollbar-width:none">
+        ${TERM_CATS.map(c => `<button class="chip ${S.termCat === c ? 'on' : ''}" data-act="termCat" data-c="${esc(c)}">${esc(c)}</button>`).join('')}
+      </div>
+      ${list.length ? list.map(t => `<details class="acc">
+        <summary>${esc(t.t)}<span class="acc-x">${esc(t.c)}</span><span class="chev">${ic('right', 15)}</span></summary>
+        <div class="acc-body">
+          <div class="fs13" style="line-height:1.8">${esc(t.d)}</div>
+          ${t.e ? `<div class="fs12 dim3 mt8" style="line-height:1.75;padding:9px 11px;background:var(--glass-2);border-radius:10px">${esc(t.e)}</div>` : ''}
+        </div></details>`).join('')
+        : emptyBox('没找到这个术语', '换个说法试试，或点"全部"浏览')}
+      <div class="fs10 dim3 tc" style="padding:14px 0 6px">共 ${TERMS.length} 条 · 仅供学习参考</div>
+    </div>`, 'know', true);
+  }
+
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
   window.GY_STORE = Store;
 
@@ -2663,6 +2711,8 @@
       runQcc(name);
     },
     qccOpen() { go('company'); },
+    termCat(el) { S.termCat = el.dataset.c; viewTerms(S.termCat, S.termKw || ''); },
+    termsOpen() { go('terms'); },
     stockQcc() {
       const q = S.stock && S.stock.data && S.stock.data.q;
       if (!q || !q.name) return toast('等行情加载完再点');
