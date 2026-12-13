@@ -2653,11 +2653,14 @@
     cloudClose() { closeSheet(); },
     async cloudSave() { },
     async cloudUnlock() {
-      const env = (($('#clEnv') || {}).value || '').trim();
       const pass = (($('#clPass') || {}).value || '').trim();
-      if (!env || !pass) return toast('请填环境 ID 和口令');
-      try { await CLOUD.unlock(pass, env); closeSheet(); toast('已解锁云端'); S.gen++; route(); }
-      catch (e) { toast('失败：' + e.message, 3600); }
+      if (!pass) return toast('请输入口令');
+      try {
+        await CLOUD.unlock(pass);
+        closeSheet();
+        toast('已解锁云端 · 之后改动 3 秒自动上传');
+        S.gen++; route();
+      } catch (e) { toast('失败：' + e.message, 3600); }
     },
     async cloudDaily() {
       try {
