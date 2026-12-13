@@ -11,6 +11,7 @@
   const ICONS = {
     bars: '<path d="M5 20V10M10 20V4M15 20v-7M20 20V7"/>',
     home: '<path d="M4 11.2L12 4.5l8 6.7"/><path d="M6.2 9.6V19a.9.9 0 00.9.9h9.8a.9.9 0 00.9-.9V9.6"/><path d="M10.2 19.9v-5.2h3.6v5.2"/>',
+    mic: '<rect x="9" y="2.8" width="6" height="11" rx="3"/><path d="M5.4 11.4a6.6 6.6 0 0013.2 0M12 18v3.2M9 21.2h6"/>',
     star: '<path d="M12 3.5l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17.3l-5.38 2.85 1.03-6L3.3 9.9l6-.9z"/>',
     starOn: '<path d="M12 3.5l2.7 5.5 6 .9-4.35 4.25 1.03 6L12 17.3l-5.38 2.85 1.03-6L3.3 9.9l6-.9z" fill="currentColor"/>',
     book: '<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5V5.5z"/><path d="M20 18v3H6.5A2.5 2.5 0 014 18.5"/>',
@@ -69,16 +70,21 @@
     { k: 'us', n: '美股', fid: 'f3', po: 1, fs: 'm:105,m:106,m:107', onlyUs: 1 }
   ];
   const SECS = [
-    { id: 'history', name: '历史', sub: '股市大事记 · 世界金融史', icon: 'clock' },
-    { id: 'economy', name: '经济', sub: '宏观指标 · 财报 · 估值', icon: 'chart' },
-    { id: 'culture', name: '文化', sub: '大师思想 · 行为金融', icon: 'book' }
+    { id: 'history', name: '历史', sub: '中国史 · 世界史 · 金融史', icon: 'clock' },
+    { id: 'economy', name: '经济', sub: '宏观 · 微观 · 金融', icon: 'chart' },
+    { id: 'culture', name: '文化', sub: '思想 · 心理 · 艺术 · 生活', icon: 'book' },
+    { id: 'masters', name: '大师', sub: '投资大师的完整策略档案', icon: 'flame' },
+    { id: 'books', name: '书单', sub: '经典著作 · 直达阅读与购买', icon: 'note' }
   ];
+  const PEOPLE = window.KB_PEOPLE || [];
   const KB = {
     history: (window.KB_HISTORY || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'history')),
     economy: (window.KB_ECONOMY || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'economy')),
-    culture: (window.KB_CULTURE || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'culture'))
+    culture: (window.KB_CULTURE || []).concat((window.KB_EXTRA || []).filter(a => a.sec === 'culture')),
+    masters: PEOPLE.filter(a => a.sec === 'masters'),
+    books: PEOPLE.filter(a => a.sec === 'books')
   };
-  const KB_ALL = [].concat(KB.history, KB.economy, KB.culture);
+  const KB_ALL = SECS.reduce((all, s) => all.concat(KB[s.id] || []), []);
   const KB_MAP = {};
   KB_ALL.forEach(a => { KB_MAP[a.id] = a; });
   const HOT = [
@@ -97,11 +103,21 @@
   const S = { gen: 0, timers: [], view: '', idxTab: 'cn', rankTab: 'up', watchTab: 'watch', stock: null, kbSec: 'history' };
 
   /* ---------------- 设置 ---------------- */
+  const MQ_LIGHT = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  function resolveTheme() {
+    const t = (Store.d.set && Store.d.set.theme) || 'auto';
+    if (t === 'auto') return (MQ_LIGHT && MQ_LIGHT.matches) ? 'light' : 'dark';
+    return t;
+  }
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', resolveTheme());
+  }
   function applySettings() {
     const us = Store.d.set.color === 'us';
     document.body.classList.toggle('green-up', us);
     document.body.dataset.color = us ? 'us' : 'cn';
     document.documentElement.classList.toggle('fs-lg', Store.d.set.fs === 'lg');
+    applyTheme();
   }
 
   /* ---------------- 提示 ---------------- */
@@ -114,11 +130,48 @@
     toastTimer = setTimeout(() => t.classList.remove('on'), ms || 1800);
   }
 
+  /* ---------------- 语音输入（iOS Safari 支持 SpeechRecognition） ---------------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function micBtn(id) {
+    if (!SR) return '';
+    return `<button class="mic" type="button" data-act="voice" data-target="${id}" aria-label="语音输入">${ic('mic', 18)}</button>`;
+  }
+  function startVoice(btn) {
+    const id = btn.dataset.target;
+    const target = document.getElementById(id);
+    if (!target) return;
+    if (btn.classList.contains('rec')) { try { btn._sr && btn._sr.stop(); } catch (e) { } return; }
+    const sr = new SR();
+    sr.lang = 'zh-CN'; sr.interimResults = true; sr.continuous = false;
+    btn._sr = sr;
+    btn.classList.add('rec');
+    const base = target.value || '';
+    sr.onresult = e => {
+      let txt = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) txt += e.results[i][0].transcript;
+      target.value = base + txt;
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    sr.onerror = () => { btn.classList.remove('rec'); toast('语音识别失败，请检查麦克风权限'); };
+    sr.onend = () => btn.classList.remove('rec');
+    try { sr.start(); toast('请开始说话…'); } catch (e) { btn.classList.remove('rec'); }
+  }
+  function attachMic(wrap) {
+    // 给容器内所有 textarea 自动加一个悬浮麦克风按钮
+    (wrap || document).querySelectorAll('textarea.input, #chatInput').forEach(ta => {
+      if (!ta.id || ta.parentNode.querySelector('.mic[data-target="' + ta.id + '"]')) return;
+      const holder = ta.parentNode;
+      holder.style.position = holder.style.position || 'relative';
+      holder.insertAdjacentHTML('beforeend', micBtn(ta.id));
+    });
+  }
+
   /* ---------------- 弹层 ---------------- */
   function openSheet(html) {
     const w = $('#sheet');
     w.innerHTML = `<div class="sheet-bg" data-act="sheetClose"></div><div class="sheet"><div class="sheet-grip"></div>${html}</div>`;
     w.hidden = false;
+    attachMic(w);
     return w.querySelector('.sheet');
   }
   function closeSheet() { const w = $('#sheet'); w.hidden = true; w.innerHTML = ''; }
@@ -886,6 +939,18 @@
           ${(a.tags || []).map(t => `<span>#${esc(t)}</span>`).join('')}
         </div>
         <div class="art-body mt16">${md(a.body)}</div>
+        ${a.link ? `<div class="art-foot">
+          <div class="fs11 dim3 mb8">阅读与购买（新窗口打开）</div>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.douban)}" target="_blank" rel="noopener">豆瓣条目</a>
+            <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.weread)}" target="_blank" rel="noopener">微信读书</a>
+            <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.buy)}" target="_blank" rel="noopener">购买</a>
+          </div></div>` : ''}
+        ${(a.links || []).length ? `<div class="art-foot">
+          <div class="fs11 dim3 mb8">延伸阅读</div>
+          ${(a.links || []).map(l => `<a class="li" href="${esc(l.u)}" target="_blank" rel="noopener">
+            <div class="li-t" style="flex:1;font-size:13.5px">${esc(l.t)}</div>
+            <div class="li-arrow">${ic('ext', 15)}</div></a>`).join('')}</div>` : ''}
         ${linked ? `<div class="art-foot"><div class="fs11 dim3 mb8">相关标的</div><div class="row" style="flex-wrap:wrap;gap:8px">${linked}</div></div>` : ''}
         <div class="art-foot">
           <div class="btn-row">
@@ -949,6 +1014,10 @@
           <div class="grow" data-act="toggleColor">
             <span class="dim">${ic('chart', 19)}</span><div class="li-t">涨跌配色</div>
             <div class="dim3 fs12">${Store.d.set.color === 'us' ? '绿涨红跌（欧美）' : '红涨绿跌（A股）'}</div>
+          </div>
+          <div class="grow" data-act="cycleTheme">
+            <span class="dim">${ic('cfg', 19)}</span><div class="li-t">外观主题</div>
+            <div class="dim3 fs12">${({ auto: '跟随系统', dark: '深色（黑）', light: '浅色' })[Store.d.set.theme || 'auto']}</div>
           </div>
           <div class="grow" data-act="toggleAuto">
             <span class="dim">${ic('clock', 19)}</span><div class="li-t">行情自动刷新</div>
@@ -1028,6 +1097,7 @@
     paint(topbar('加载中…', {
       back: true,
       right: `<button class="tb-btn" data-act="favStock" data-s="${secid}" style="color:${inWatch ? 'var(--gold)' : ''}">${ic(inWatch ? 'starOn' : 'star', 18)}</button>
+              <button class="tb-btn" data-act="noteNew" aria-label="写笔记">${ic('pen', 18)}</button>
               <button class="tb-btn" data-act="shareStock" data-s="${secid}">${ic('up', 17)}</button>`
     }) + `<div class="view">
         <div id="stockHero">${skelList(2)}</div>
@@ -1548,6 +1618,34 @@
 
 
 
+  /* ---------------- AI 结果富文本渲染（结论/证据/风险分块） ---------------- */
+  function aiRich(text) {
+    const lines = String(text || '').replace(/\r/g, '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+    let html = '', buf = [];
+    const flush = () => { if (buf.length) { html += `<p>${buf.join('<br>')}</p>`; buf = []; } };
+    lines.forEach(l => {
+      if (/^[①②③④⑤⑥⑦⑧⑨❿❶❷❸❹❺❻❼❽❾]/.test(l)) {
+        flush();
+        const mark = l.slice(0, 1);
+        html += `<div class="ai-h"><i>${mark}</i><span>${esc(l.slice(1).replace(/^[、.．\s]+/, ''))}</span></div>`;
+        return;
+      }
+      if (/^(\d+[.、)]|[-·•*])\s*/.test(l)) {
+        flush();
+        html += `<div class="ai-li">${esc(l.replace(/^(\d+[.、)]|[-·•*])\s*/, ''))}</div>`;
+        return;
+      }
+      if (/^(以上为研究参考|免责|风险提示|不构成)/.test(l)) {
+        flush();
+        html += `<div class="ai-foot">${esc(l)}</div>`;
+        return;
+      }
+      buf.push(esc(l.replace(/\*\*/g, '')));
+    });
+    flush();
+    return html || `<p>${esc(text)}</p>`;
+  }
+
   /* ---------------- AI 解读结果区 ---------------- */
   function renderAIBox() {
     const box = $('#aiBox');
@@ -1556,12 +1654,12 @@
     box.innerHTML = `<div class="row mb8"><div class="fs12 b6" style="flex:1">AI 深度解读</div>
         ${cached ? `<div class="fs10 dim3">${GY.relTime(cached.ts)}生成</div>` : ''}</div>` +
       (cached
-        ? `<div class="fs13" style="line-height:1.78;color:#dbe1ea;white-space:pre-wrap">${esc(cached.text)}</div>
+        ? `<div class="ai-doc">${aiRich(cached.text)}</div>
            <div class="btn-row mt12">
              <button class="btn sm" data-act="aiRun">重新生成</button>
              <button class="btn sm" data-act="aiChat">追问 AI</button>
            </div>`
-        : `<div class="fs11 dim3 mb8" style="line-height:1.6">用你已配置的 DeepSeek 模型，把这只股票的全部数据（财务、资金、筹码、主营、公告）交叉分析，给出结论、证据与风险。</div>
+        : `<div class="fs11 dim3 mb8" style="line-height:1.6">用你已配置的 DeepSeek 模型，把这只股票的全部数据（财务、资金、筹码、主营、公告、股东、分红）交叉分析，给出结论、证据与风险。</div>
            <button class="btn gold" data-act="aiRun">${ic('flame', 16)} 开始 AI 深度解读</button>`);
   }
 
@@ -1687,6 +1785,8 @@
         <button class="chat-send" data-act="chatSend" id="chatSend">${ic('up', 19)}</button>
       </div>`;
     document.body.appendChild(wrap);
+    attachMic(wrap);
+    if (!CH.msgs.length && Array.isArray(Store.d.chat) && Store.d.chat.length) CH.msgs = Store.d.chat.slice(-24);
     setFabMode(true);
     renderChips();
     renderChat();
@@ -1711,12 +1811,13 @@
       : ['解释五维评分', 'PE 多少算便宜', '怎么判断财务造假', '白酒行业怎么看', '总结历史板块要点'];
     box.innerHTML = chips.map(c => `<button class="chip" data-act="chatAsk" data-q="${esc(c)}">${esc(c)}</button>`).join('');
   }
+  function saveChat() { try { Store.d.chat = CH.msgs.slice(-24); Store.save(); } catch (e) { } }
   function renderChat() {
     const box = $('#chatBody');
     if (!box) return;
     box.innerHTML = CH.msgs.map(m => m.role === 'user'
       ? `<div class="msg me">${esc(m.content)}</div>`
-      : `<div class="msg ai">${esc(m.content)}</div>`).join('');
+      : `<div class="msg ai ai-doc">${aiRich(m.content)}</div>`).join('');
     box.scrollTop = box.scrollHeight;
   }
   async function chatSend(text) {
@@ -1725,6 +1826,7 @@
     if (!q || CH.busy) return;
     if (inp) { inp.value = ''; inp.style.height = 'auto'; }
     CH.msgs.push({ role: 'user', content: q });
+    saveChat();
     renderChat();
     CH.busy = true;
     const sd = $('#chatSend'); if (sd) sd.disabled = true;
@@ -1742,6 +1844,7 @@
       const ans = await AI.chat(msgs);
       tip.remove();
       CH.msgs.push({ role: 'assistant', content: ans });
+      saveChat();
       renderChat();
     } catch (e) {
       tip.remove();
@@ -2116,6 +2219,15 @@
     },
     toggleColor() { Store.set('color', Store.d.set.color === 'us' ? 'cn' : 'us'); applySettings(); S.gen++; route(); },
     toggleFont() { Store.set('fs', Store.d.set.fs === 'lg' ? 'sm' : 'lg'); applySettings(); S.gen++; route(); },
+    cycleTheme() {
+      const order = ['auto', 'dark', 'light'];
+      const cur = Store.d.set.theme || 'auto';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      Store.set('theme', next);
+      applySettings();
+      toast('外观：' + ({ auto: '跟随系统', dark: '深色', light: '浅色' })[next]);
+      S.gen++; route();
+    },
     toggleAuto() { Store.set('auto', Store.d.set.auto ? 0 : 1); S.gen++; route(); },
     aiSettings() { openAISettings(); },
     aiSave() {
@@ -2148,6 +2260,7 @@
       } finally { el.textContent = old; el.disabled = false; }
     },
     aiRun() { aiRun(); },
+    voice(el) { startVoice(el); },
     aiChat() { toggleChat(); },
     chatClose() { closeChat(); },
     chatSend() { chatSend(); },
@@ -2216,6 +2329,11 @@
   function boot() {
     Store.load();
     applySettings();
+    if (MQ_LIGHT && MQ_LIGHT.addEventListener) {
+      MQ_LIGHT.addEventListener('change', () => {
+        if ((Store.d.set.theme || 'auto') === 'auto') applyTheme();
+      });
+    }
     window.addEventListener('hashchange', route);
     if (!location.hash) location.replace('#/home');
     route();

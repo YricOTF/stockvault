@@ -492,7 +492,7 @@ const GY = (window.GY = {});
   const KEY = 'gyk.store.v1';
   const DEF = () => ({
     ver: 2, watch: [], pos: [], notes: [], fav: [], art: {}, ai: {},
-    set: { color: 'cn', auto: 1, tab: 'market', first: true, fs: 'lg', aiKey: '', aiModel: 'deepseek-chat' }
+    set: { color: 'cn', auto: 1, tab: 'market', first: true, fs: 'lg', theme: 'auto', aiKey: '', aiModel: 'deepseek-chat' }
   });
   const Store = (G.store = {
     d: null,
