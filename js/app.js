@@ -2257,20 +2257,38 @@
   async function qccQuery(name) {
     const ck = 'qcc:' + name;
     try { const c = JSON.parse(localStorage.getItem(ck) || 'null'); if (c && Date.now() - c.ts < 30 * 864e5) return c.data; } catch (e) { }
-    const cands = [name, name + '股份有限公司', name + '有限公司'];
-    let last = null;
-    for (const n of cands) {
-      const r = await fetch(QCC_EP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) });
-      const j = await r.json(); last = j;
-      const d = j.data || {};
+
+    const hit = (j) => {
+      const d = (j && j.data) || {};
       const kp = d.get_key_personnel && d.get_key_personnel.ok ? d.get_key_personnel.data : null;
-      if (kp && (kp['主要人员信息'] || kp['企业名称'])) {
-        try { localStorage.setItem(ck, JSON.stringify({ ts: Date.now(), data: j })); } catch (e) { }
-        return j;
-      }
+      const reg = d.get_company_registration_info && d.get_company_registration_info.ok ? d.get_company_registration_info.data : null;
+      return !!((kp && (kp['主要人员信息'] || kp['企业名称'])) || (reg && reg['企业名称']));
+    };
+    const ask = async (n) => {
+      const r = await fetch(QCC_EP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) });
+      return await r.json();
+    };
+
+    let last = null;
+    // 1) 先按原样 / 常见后缀试
+    for (const n of [name, name + '股份有限公司', name + '有限公司']) {
+      try { last = await ask(n); if (hit(last)) { cache(ck, last); return last; } } catch (e) { }
     }
+    // 2) 兜底：用股票简称解析工商全称（东财 F10 的 ORG_NAME）
+    try {
+      const list = await api.suggest(name);
+      if (list && list.length) {
+        const o = await api.orgn(GY.secuCode(list[0].secid));
+        const full = o && o.name;
+        if (full) {
+          last = await ask(full);
+          if (hit(last)) { cache(ck, last); return last; }
+        }
+      }
+    } catch (e) { }
     return last;
   }
+  function cache(k, v) { try { localStorage.setItem(k, JSON.stringify({ ts: Date.now(), data: v })); } catch (e) { } }
 
   function kvRows(obj, skip) {
     return Object.keys(obj || {}).filter(k => !(skip || []).includes(k)).map(k => {
