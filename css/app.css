@@ -915,3 +915,23 @@ textarea.input{padding-right:58px}
 :root[data-theme="light"] .term-link{border-bottom-color:rgba(43,102,217,.45)}
 button,a.li,.rec,.art-row,.qrow,.feed-row,.idx,.kb-card,.grow{transition:transform .13s cubic-bezier(.34,1.4,.64,1),background .15s}
 button:active{transform:scale(.96)}
+
+/* 术语：粗体 + 长按弹小窗（不再有 ⓘ 或下划线） */
+.gloss-b{font-weight:700;color:inherit}
+.gloss-b:active{background:var(--accent-dim)}
+.kpi-k.glossable{font-weight:700}
+.kpi[data-gloss]{-webkit-touch-callout:none}
+#glossPop.gloss{position:fixed;z-index:95;padding:12px 13px;border-radius:14px;
+  background:var(--glass-3);border:.5px solid var(--glass-line);box-shadow:var(--shadow);
+  -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+  opacity:0;transform:translateY(6px) scale(.97);transition:opacity .16s,transform .16s;
+  -webkit-user-select:none;user-select:none}
+#glossPop.gloss.on{opacity:1;transform:none}
+.gloss-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.gloss-hd b{font-size:14.5px;flex:1;min-width:0}
+.gloss-x{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  background:var(--glass-2);color:var(--txt-3);font-size:11px;flex:none}
+.gloss-d{font-size:13px;line-height:1.7;color:var(--txt)}
+.gloss-e{font-size:11.5px;line-height:1.65;color:var(--txt-2);margin-top:7px;
+  padding-top:7px;border-top:.5px solid var(--line)}
+.gloss-ft{margin-top:9px;font-size:12px;color:var(--accent);font-weight:600}

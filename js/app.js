@@ -461,11 +461,7 @@
               <div class="fs12 b6" style="margin-top:7px">我的书架</div>
               <div class="fs10 dim3" style="margin-top:2px">站内阅读</div>
             </button>
-            <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="termsOpen">
-              <div style="display:flex;justify-content:center;color:var(--accent)">${ic('book', 22)}</div>
-              <div class="fs12 b6" style="margin-top:7px">术语词典</div>
-              <div class="fs10 dim3" style="margin-top:2px">${(window.KB_TERMS || []).length} 条</div>
-            </button>
+            
             <button class="card tap" style="flex:1;padding:15px 8px;text-align:center" data-act="cloudOpen">
               <div style="display:flex;justify-content:center;color:var(--accent)">${ic('cfg', 22)}</div>
               <div class="fs12 b6" style="margin-top:7px">云端 / 报告</div>
@@ -1289,8 +1285,8 @@
   }
   function kpi(k, v, cls) {
     const term = TERM_MAP[k];
-    const attr = term ? ` data-act="termPop" data-t="${esc(term)}" style="cursor:pointer"` : '';
-    return `<div class="kpi"${attr}><div class="kpi-k">${k}${term ? ' ⓘ' : ''}</div><div class="kpi-v ${cls || ''}">${v}</div></div>`;
+    const attr = term ? ` data-gloss="${esc(term)}"` : '';
+    return `<div class="kpi"${attr}><div class="kpi-k${term ? ' glossable' : ''}">${k}</div><div class="kpi-v ${cls || ''}">${v}</div></div>`;
   }
 
   async function loadChart(secid, gen) {
@@ -2517,11 +2513,98 @@
     jobs.forEach(nd => {
       re.lastIndex = 0;
       const span = document.createElement('span');
-      span.innerHTML = esc(nd.nodeValue).replace(re, m => `<span class="term-link" data-act="termPop" data-t="${esc(m)}">${esc(m)}</span>`);
+      span.innerHTML = esc(nd.nodeValue).replace(re, m => `<b class="gloss-b" data-gloss="${esc(m)}">${esc(m)}</b>`);
       if (nd.parentNode) nd.parentNode.replaceChild(span, nd);
     });
   }
   window.GY_LINK_TERMS = linkTerms;
+
+  /* ---------- 长按术语 → 小气泡解释（点任意处关闭） ---------- */
+  function findTerm(name) {
+    if (!name) return null;
+    const n = String(name).replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim();
+    return TERMS.find(x => x.t === name) ||
+      TERMS.find(x => String(x.t).indexOf(n) >= 0) ||
+      TERMS.find(x => n.indexOf(String(x.t).replace(/（.*?）/g, '')) >= 0 && String(x.t).length >= 2) ||
+      null;
+  }
+  function closeGloss() {
+    const p = document.getElementById('glossPop');
+    if (p) p.remove();
+    document.removeEventListener('click', closeGloss, true);
+    document.removeEventListener('touchstart', closeGloss, true);
+    document.removeEventListener('scroll', closeGloss, true);
+  }
+  function showGloss(name, x, y) {
+    closeGloss();
+    const t = findTerm(name);
+    if (!t) return;
+    const p = document.createElement('div');
+    p.id = 'glossPop';
+    p.className = 'gloss';
+    p.innerHTML = `<div class="gloss-hd"><b>${esc(t.t)}</b><span class="gloss-x">✕</span></div>
+      <div class="gloss-d">${esc(t.d)}</div>
+      ${t.e ? `<div class="gloss-e">${esc(t.e)}</div>` : ''}
+      <div class="gloss-ft" data-act="termsOpen">完整索引 →</div>`;
+    document.body.appendChild(p);
+    // 定位：优先显示在手指上方，不超出屏幕
+    const w = Math.min(300, window.innerWidth - 24);
+    p.style.width = w + 'px';
+    const rect = p.getBoundingClientRect();
+    let left = Math.max(12, Math.min(window.innerWidth - w - 12, x - w / 2));
+    let top = y - rect.height - 14;
+    if (top < 70) top = y + 22;
+    if (top + rect.height > window.innerHeight - 20) top = Math.max(70, window.innerHeight - rect.height - 20);
+    p.style.left = left + 'px';
+    p.style.top = top + 'px';
+    p.classList.add('on');
+    const stop = e => { if (!p.contains(e.target)) closeGloss(); };
+    setTimeout(() => {
+      document.addEventListener('click', stop, true);
+      document.addEventListener('touchstart', stop, true);
+      document.addEventListener('scroll', closeGloss, true);
+    }, 30);
+    p.addEventListener('click', e => { if (e.target.classList.contains('gloss-x')) { e.stopPropagation(); closeGloss(); } });
+  }
+  window.GY_GLOSS = showGloss;
+
+  /* 长按（450ms）触发，短按无反应；鼠标环境用右键或双击 */
+  (function bindGloss() {
+    let timer = null, sx = 0, sy = 0, target = null;
+    const start = e => {
+      const el = e.target.closest ? e.target.closest('[data-gloss]') : null;
+      if (!el) return;
+      const pt = (e.touches && e.touches[0]) || e;
+      sx = pt.clientX; sy = pt.clientY; target = el;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { } }
+        showGloss(el.dataset.gloss, sx, sy);
+        target = null;
+      }, 450);
+    };
+    const cancel = () => { clearTimeout(timer); target = null; };
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (!target) return;
+      const pt = e.touches[0];
+      if (Math.abs(pt.clientX - sx) > 12 || Math.abs(pt.clientY - sy) > 12) cancel();
+    }, { passive: true });
+    document.addEventListener('touchend', cancel);
+    document.addEventListener('touchcancel', cancel);
+    // 桌面端：右键 / 双击
+    document.addEventListener('contextmenu', e => {
+      const el = e.target.closest && e.target.closest('[data-gloss]');
+      if (!el) return;
+      e.preventDefault();
+      showGloss(el.dataset.gloss, e.clientX, e.clientY);
+    });
+    document.addEventListener('dblclick', e => {
+      const el = e.target.closest && e.target.closest('[data-gloss]');
+      if (!el) return;
+      showGloss(el.dataset.gloss, e.clientX, e.clientY);
+    });
+  })();
 
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
   window.GY_STORE = Store;
