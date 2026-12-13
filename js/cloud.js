@@ -119,7 +119,7 @@
           口令在云函数里做 SHA-256 派生，前端只保存在本机；数据库集合已设为"无权限"，只有云函数能读写。
         </div>
         <div class="field"><label>云同步口令</label>
-          <input class="input" id="clPass" type="password" placeholder="输入口令（如 hd231125）"></div>
+          <input class="input" id="clPass" type="password" placeholder="输入口令" autocomplete="off" autocorrect="off" spellcheck="false"></div>
         <div class="btn-row mb12">
           <button class="btn primary" data-act="cloudUnlock">解锁</button>
           <button class="btn" data-act="cloudDaily">生成今日报告</button>
