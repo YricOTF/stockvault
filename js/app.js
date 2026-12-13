@@ -1721,7 +1721,8 @@
         '3. 不要只复述涨跌和指标数值，要说明"数字背后意味着什么"。\n' +
         '4. 回答结构固定：①一句话结论 ②三条关键证据（引用具体数字）③两条主要风险 ④需要继续跟踪的指标。\n' +
         '5. 语言专业、克制、口语化，不用表情符号，不使用"必涨/抄底"等诱导性表达。\n' +
-        '6. 结尾固定一句：以上为研究参考，不构成投资建议。';
+        '6. 我会告诉你用户当前正在看哪个页面，回答要贴合这个页面。\n' +
+        '7. 最后的固定格式：先写"💡 建议："+ 一条具体、可执行、能在今天就做的行动（例如核对某个指标、调整某个仓位、去读某篇条目），再写一句"以上为研究参考，不构成投资建议。"';
     },
     ctxText() {
       if (!S.stock) return '';
@@ -1759,6 +1760,29 @@
       if (sc) L.push(`【规则评分】总分 ${sc.total}（${sc.verdict}）；` + sc.dims.map(x => `${x.k}${x.v}`).join(' '));
       return L.join('\n');
     },
+    /* 当前页面上下文：让 AI 知道用户正在看什么 */
+    pageCtx() {
+      const r = parseHash();
+      const L = [];
+      if (r.seg === 's' && S.stock && S.stock.data.q) {
+        L.push('【当前页面】个股分析页：' + (S.stock.data.q.name || ''));
+      } else if (r.seg === 'company') {
+        L.push('【当前页面】企业查询页' + (S.qccName ? '：正在查 ' + S.qccName : ''));
+        if (S.qccLast) L.push('【已查到的企业信息】' + String(S.qccLast).slice(0, 900));
+      } else if (r.seg === 'article') {
+        const a = KB_MAP[r.param || (r.parts && r.parts[1])];
+        if (a) L.push('【当前页面】知识条目《' + a.t + '》，板块：' + a.sec + '，摘要：' + a.brief);
+      } else if (r.seg === 'home') {
+        const w = (Store.d.watch || []).map(x => x.name).slice(0, 8);
+        L.push('【当前页面】首页。关注列表：' + (w.length ? w.join('、') : '（空）'));
+      } else if (r.seg === 'watch') {
+        L.push('【当前页面】自选与持仓页');
+      } else if (r.seg === 'market') {
+        L.push('【当前页面】行情页');
+      }
+      return L.join('\n');
+    },
+
     async chat(messages) {
       const key = (Store.d.set.aiKey || '').trim();
       if (!key) throw new Error('还没有配置 API Key。请到「我的 → AI 研究助手」填入 DeepSeek Key。');
@@ -1886,6 +1910,8 @@
       const msgs = [{ role: 'system', content: AI.sys() }];
       const ctx = S.stock && S.stock.data && S.stock.data.q ? AI.ctxText() : '';
       if (ctx) msgs.push({ role: 'system', content: '当前讨论标的的真实数据：\n' + ctx });
+      const pc = AI.pageCtx ? AI.pageCtx() : '';
+      if (pc) msgs.push({ role: 'system', content: pc });
       CH.msgs.slice(-8).forEach(m => msgs.push({ role: m.role, content: m.content }));
       const ans = await AI.chat(msgs);
       tip.remove();
