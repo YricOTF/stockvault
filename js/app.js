@@ -284,6 +284,7 @@
     if (r.seg === 'market') return viewMarket();
     if (r.seg === 'home') return viewHome();
     if (r.seg === 'shelf') return viewShelf();
+    if (r.seg === 'company') return viewCompany();
     if (r.seg === 'watch') return viewWatch();
     if (r.seg === 'know') {
       if (r.parts[1]) return viewSection(r.parts[1]);
@@ -997,6 +998,8 @@
           <div class="grow" data-act="cloudOpen"><span class="dim">${ic('cfg', 19)}</span><div class="li-t">云端同步与 AI 报告</div>
             <div class="dim3 fs12">${(window.CLOUD && CLOUD.authed) ? '已解锁' : '未配置'}</div>
             <div class="li-arrow">${ic('right', 15)}</div></div>
+          <div class="grow" data-act="qccOpen"><span class="dim">${ic('search', 19)}</span><div class="li-t">企业查询（工商/董监高）</div>
+            <div class="dim3 fs12">企查查</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="shelfOpen"><span class="dim">${ic('book', 19)}</span><div class="li-t">我的书架</div><div class="dim3 fs12">站内阅读</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="go" data-to="watch"><span class="dim">${ic('wallet', 19)}</span><div class="li-t">持仓管理</div><div class="dim3 fs12">${Store.d.pos.length}</div><div class="li-arrow">${ic('right', 15)}</div></div>
           <div class="grow" data-act="posImport"><span class="dim">${ic('down', 19)}</span><div class="li-t">粘贴导入持仓</div><div class="dim3 fs12">从券商 App 复制</div><div class="li-arrow">${ic('right', 15)}</div></div>
@@ -2246,6 +2249,100 @@
   }
 
   /* 供 cloud.js 等外部模块调用 */
+  /* ============================================================
+     企业查询（企查查 · 走 CloudBase 国内网关）
+     ============================================================ */
+  const QCC_EP = 'https://ycbasr-d5gvv7az2cb986021-1316612369.ap-shanghai.app.tcloudbase.com/qccProxy';
+
+  async function qccQuery(name) {
+    const ck = 'qcc:' + name;
+    try { const c = JSON.parse(localStorage.getItem(ck) || 'null'); if (c && Date.now() - c.ts < 30 * 864e5) return c.data; } catch (e) { }
+    const cands = [name, name + '股份有限公司', name + '有限公司'];
+    let last = null;
+    for (const n of cands) {
+      const r = await fetch(QCC_EP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }) });
+      const j = await r.json(); last = j;
+      const d = j.data || {};
+      const kp = d.get_key_personnel && d.get_key_personnel.ok ? d.get_key_personnel.data : null;
+      if (kp && (kp['主要人员信息'] || kp['企业名称'])) {
+        try { localStorage.setItem(ck, JSON.stringify({ ts: Date.now(), data: j })); } catch (e) { }
+        return j;
+      }
+    }
+    return last;
+  }
+
+  function kvRows(obj, skip) {
+    return Object.keys(obj || {}).filter(k => !(skip || []).includes(k)).map(k => {
+      const v = obj[k];
+      if (v == null || v === '' ) return '';
+      return `<div class="row" style="padding:9px 0;border-bottom:.5px solid var(--line);align-items:flex-start">
+        <div class="fs11 dim3" style="width:88px;flex:none">${esc(k)}</div>
+        <div class="fs12" style="flex:1;min-width:0;line-height:1.55">${esc(String(v)).slice(0, 220)}</div></div>`;
+    }).join('');
+  }
+
+  function viewCompany() {
+    const q = S.qccName || '';
+    paint(topbar('企业查询', {
+      back: true,
+      sub: `<span>企查查 · 工商/董监高/实控人</span><span class="sp"></span><span class="dim3">30 天缓存</span>`,
+      right: `<button class="tb-btn" data-act="search">${ic('search', 19)}</button>`
+    }) + `<div class="view">
+      <div class="card mb12">
+        <div class="field" style="margin-bottom:10px"><label>输入公司名称（可先写简称，自动补全）</label>
+          <input class="input" id="qccName" placeholder="如 贵州茅台 / 宁德时代 / 比亚迪" value="${esc(q)}"></div>
+        <button class="btn primary" data-act="qccRun">${ic('search', 16)} 查询企业档案</button>
+      </div>
+      <div id="qccBox">${emptyBox('输入公司名称开始查询', '会返回：工商登记 · 主要人员（董监高）· 实际控制人 · 公司概况')}</div>
+    </div>`, 'me', true);
+  }
+
+  async function runQcc(name) {
+    const box = $('#qccBox');
+    if (!box) return;
+    if (!name) return toast('请输入公司名称');
+    S.qccName = name;
+    box.innerHTML = `<div class="card"><div class="row"><div class="typing"><i></i><i></i><i></i></div>
+      <div class="fs12 dim3" style="margin-left:8px">正在查询 ${esc(name)} …（约 5–15 秒）</div></div></div>`;
+    try {
+      const j = await qccQuery(name);
+      const d = (j && j.data) || {};
+      const reg = d.get_company_registration_info && d.get_company_registration_info.ok ? d.get_company_registration_info.data : null;
+      const kp = d.get_key_personnel && d.get_key_personnel.ok ? d.get_key_personnel.data : null;
+      const ac = d.get_actual_controller && d.get_actual_controller.ok ? d.get_actual_controller.data : null;
+      const pf = d.get_company_profile && d.get_company_profile.ok ? d.get_company_profile.data : null;
+      if (!reg && !kp) {
+        box.innerHTML = emptyBox('没有查到', '请试完整名称，如「贵州茅台酒股份有限公司」');
+        return;
+      }
+      let h = '';
+      if (kp && kp['主要人员信息']) {
+        const list = kp['主要人员信息'] || [];
+        h += `<details class="acc" open><summary>主要人员（董监高）<span class="acc-x">${list.length} 人</span><span class="chev">${ic('right', 15)}</span></summary>
+          <div class="acc-body">${esc(kp['企业名称'] || '')}
+          ${list.map(p => `<div class="row" style="padding:9px 0;border-bottom:.5px solid var(--line);align-items:flex-start">
+            <div style="width:52px;flex:none" class="fs13 b6">${esc(p['姓名'] || '')}</div>
+            <div style="flex:1;min-width:0"><div class="fs12">${esc(p['职务'] || '')}</div>
+              <div class="fs11 dim3">${esc(p['本届任期'] || '')}</div></div>
+            ${p['持股数'] ? `<div class="tr fs11 dim">${esc(p['持股数'])}<br>${esc(p['持股比例'] || '')}</div>` : ''}
+          </div>`).join('')}</div></details>`;
+      }
+      if (reg) h += `<details class="acc" open><summary>工商登记<span class="acc-x">注册资本 / 成立日期 / 地址</span><span class="chev">${ic('right', 15)}</span></summary>
+        <div class="acc-body">${kvRows(reg, ['企业名称'])}</div></details>`;
+      if (ac) h += `<details class="acc"><summary>实际控制人<span class="acc-x">${esc(String(Object.values(ac)[0] || '').slice(0, 18))}</span><span class="chev">${ic('right', 15)}</span></summary>
+        <div class="acc-body">${kvRows(ac)}</div></details>`;
+      if (pf) h += `<details class="acc"><summary>公司概况<span class="acc-x">简介 / 主营</span><span class="chev">${ic('right', 15)}</span></summary>
+        <div class="acc-body">${kvRows(pf)}</div></details>`;
+      h += `<div class="btn-row mt12"><button class="btn" data-act="qccRun">重新查询</button>
+        <button class="btn" data-act="noteNew">${ic('pen', 15)} 记笔记</button></div>
+        <div class="fs10 dim3 mt8">数据来源：企查查 · 30 天内不重复查询以节省积分</div>`;
+      box.innerHTML = h;
+    } catch (e) {
+      box.innerHTML = `<div class="card fs12" style="color:#ff9a9a">查询失败：${esc(e.message)}<br><span class="dim3">检查网络或稍后再试</span></div>`;
+    }
+  }
+
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
   window.GY_STORE = Store;
 
@@ -2461,7 +2558,14 @@
     searchHistClear() { Store.set('searchHist', []); const b = $('#searchHist'); if (b) b.innerHTML = '<div class="fs11 dim3" style="padding:6px 4px">暂无搜索记录</div>'; },
     searchHistRun(el) { const i = $('#sInput'); if (i) { i.value = el.dataset.kw; i.dispatchEvent(new Event('input', { bubbles: true })); } },
     /* ---------- 云端同步 / 报告 ---------- */
+    msgCloud() { },
     cloudOpen() { CLOUD.sheet(); },
+    qccRun() {
+      const inp = $('#qccName');
+      const name = ((inp && inp.value) || S.qccName || '').trim();
+      runQcc(name);
+    },
+    qccOpen() { go('company'); },
     cloudClose() { closeSheet(); },
     async cloudSave() { },
     async cloudUnlock() {
