@@ -935,3 +935,12 @@ button:active{transform:scale(.96)}
 .gloss-e{font-size:11.5px;line-height:1.65;color:var(--txt-2);margin-top:7px;
   padding-top:7px;border-top:.5px solid var(--line)}
 .gloss-ft{margin-top:9px;font-size:12px;color:var(--accent);font-weight:600}
+
+/* 快捷条防挤压：chip 不允许收缩，行与行之间留白 */
+.row>[class*="chip"],.row>button.chip,.row>a.chip{flex:0 0 auto}
+.view>.row{scrollbar-width:none}
+.view>.row::-webkit-scrollbar{display:none}
+.view>.row+.sect,.view>.row+div{margin-top:14px}
+.view>.row{row-gap:8px;margin-bottom:2px}
+.kb-card{padding:14px 10px}
+.art-foot .btn-row{gap:10px}

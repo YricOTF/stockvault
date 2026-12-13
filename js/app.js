@@ -356,7 +356,7 @@
   /* ============================================================
      首页：关注公司动向 + 推荐阅读
      ============================================================ */
-  const REC_WHY = { watch: '关注标的', ind: '与关注行业相关', favsec: '你常读的板块', fresh: '补充盲区（换换口味）', new: '未读' };
+  const REC_WHY = { watch: '你关注的公司', ind: '与关注行业相关', favsec: '你常读的板块', fresh: '补充盲区（换换口味）', new: '未读' };
 
   function greeting() {
     const h = new Date().getHours();
@@ -790,7 +790,7 @@
     const w = Store.d.watch;
     if (!w.length) {
       body.innerHTML = emptyBox('还没有自选股', '点下方热门一键添加，或用右上角搜索任意 A 股 / 港股 / 美股') +
-        `<div class="sect-t" style="padding:6px 4px 9px">热门标的</div>
+        `<div class="sect-t" style="padding:6px 4px 9px">热门股票</div>
          <div class="scroll-x" style="flex-wrap:wrap;overflow:visible;margin:0">
            ${HOT.map(h => `<button class="chip" data-act="addHot" data-s="${h.secid}" data-n="${esc(h.name)}" data-c="${h.code}">+ ${esc(h.name)}</button>`).join('')}
          </div>`;
@@ -999,7 +999,7 @@
           <div class="fs11 dim3 mb8">阅读与购买（新窗口打开）</div>
           <div class="row" style="gap:8px;flex-wrap:wrap">
             <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.douban)}" target="_blank" rel="noopener">豆瓣条目</a>
-            <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.weread)}" target="_blank" rel="noopener">微信读书</a>
+            <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.weread)}" target="_blank" rel="noopener" data-act="openWeread" data-k="${esc(a.t.replace(/[《》]/g, ""))}">微信读书</a>
             <a class="btn sm" style="flex:1;min-width:96px" href="${esc(a.link.buy)}" target="_blank" rel="noopener">购买</a>
           </div></div>` : ''}
         ${(a.links || []).length ? `<div class="art-foot">
@@ -1007,7 +1007,7 @@
           ${(a.links || []).map(l => `<a class="li" href="${esc(l.u)}" target="_blank" rel="noopener">
             <div class="li-t" style="flex:1;font-size:13.5px">${esc(l.t)}</div>
             <div class="li-arrow">${ic('ext', 15)}</div></a>`).join('')}</div>` : ''}
-        ${linked ? `<div class="art-foot"><div class="fs11 dim3 mb8">相关标的</div><div class="row" style="flex-wrap:wrap;gap:8px">${linked}</div></div>` : ''}
+        ${linked ? `<div class="art-foot"><div class="fs11 dim3 mb8">相关公司</div><div class="row" style="flex-wrap:wrap;gap:8px">${linked}</div></div>` : ''}
         <div class="art-foot">
           <div class="btn-row">
             <button class="btn ${Store.isFav(a.id) ? 'gold' : ''}" data-act="fav" data-id="${a.id}">${ic(Store.isFav(a.id) ? 'starOn' : 'star', 16)} ${Store.isFav(a.id) ? '已收藏' : '收藏'}</button>
@@ -1141,7 +1141,7 @@
       <div class="sheet-hd"><div class="sheet-t">${pre.id ? '编辑笔记' : '写笔记'}</div><div class="sheet-close" data-act="sheetClose">${ic('x', 16)}</div></div>
       <div class="field"><label>标题</label><input class="input" id="ntTitle" placeholder="例如：茅台的批价跟踪" value="${esc(pre.title || '')}"></div>
       <div class="field"><label>内容</label><textarea class="input big" id="ntBody" placeholder="记录你的研究逻辑、数据、疑问…">${esc(pre.body || '')}</textarea></div>
-      <div class="fs11 dim3 mb12">${pre.name ? '关联标的：' + esc(pre.name) : '可在个股页点"写笔记"来自动关联标的'}</div>
+      <div class="fs11 dim3 mb12">${pre.name ? '关联公司：' + esc(pre.name) : '可在个股页点"写笔记"来自动关联标的'}</div>
       <button class="btn primary" data-act="noteSave" data-id="${pre.id || ''}">保存</button>
       <div style="height:6px"></div>`);
     setTimeout(() => { const t = sh.querySelector('#ntTitle'); if (t) t.focus(); }, 240);
@@ -1310,7 +1310,7 @@
         const k = await api.kline(secid, st.period, 250);
         if (gen !== S.gen) return;
         st.data.bars = k.bars;
-        if (!k.bars.length) { box.innerHTML = emptyBox('暂无K线', '该标的可能尚未交易'); return; }
+        if (!k.bars.length) { box.innerHTML = emptyBox('暂无K线', '该股票可能尚未交易'); return; }
         C.kline(box, { bars: k.bars, sub: st.sub, max: 90 });
         buildScore(gen);
         const bars = k.bars, last = bars[bars.length - 1];
@@ -1421,7 +1421,7 @@
     } else {
       const f = $('#finBox');
       if (f) f.innerHTML = `<div class="sect-hd"><div class="sect-t">财务摘要</div></div>
-        <div class="card fs12 dim3">境外标的的财报数据未接入，可参考上方估值指标（PE/PB/市值）与 K 线走势。</div>`;
+        <div class="card fs12 dim3">境外公司的财报数据未接入，可参考上方估值指标（PE/PB/市值）与 K 线走势。</div>`;
       const o = $('#orgBox'); if (o) o.innerHTML = '';
       buildScore(gen);
     }
@@ -1589,7 +1589,7 @@
     if (GY.marketOf(secid) !== 'a') {
       ['opBox', 'holdBox', 'divBox', 'fcBox'].forEach(id => {
         const e = $('#' + id);
-        if (e) e.innerHTML = '<div class="fs12 dim3">境外标的暂未接入该项数据</div>';
+        if (e) e.innerHTML = '<div class="fs12 dim3">境外公司暂未接入该项数据</div>';
       });
       return;
     }
@@ -1753,7 +1753,7 @@
       const d = S.stock.data, q = d.q || {};
       const fin = (d.fin || [])[0], fin1 = (d.fin || [])[1], deep = d.deep || {};
       const L = [];
-      L.push(`【标的】${q.name || ''} ${q.code || ''}（${GY.mkLabel(q.mk || GY.marketOf(S.stock.secid))}） 行业：${q.industry || '未知'}`);
+      L.push(`【股票】${q.name || ''} ${q.code || ''}（${GY.mkLabel(q.mk || GY.marketOf(S.stock.secid))}） 行业：${q.industry || '未知'}`);
       L.push(`【行情】现价 ${q.price} 涨跌 ${F.pct(q.pct)}；今开 ${q.open} 昨收 ${q.prevClose} 最高 ${q.high} 最低 ${q.low}；成交额 ${F.amt(q.amount)} 换手 ${q.turnover}% 量比 ${q.vr}`);
       L.push(`【估值】PE ${q.pe ?? '亏损/无'} PB ${q.pb ?? '无'} 总市值 ${F.cap(q.mcap)}`);
       if (d.bars && d.bars.length > 60) {
@@ -1933,7 +1933,7 @@
     try {
       const msgs = [{ role: 'system', content: AI.sys() }];
       const ctx = S.stock && S.stock.data && S.stock.data.q ? AI.ctxText() : '';
-      if (ctx) msgs.push({ role: 'system', content: '当前讨论标的的真实数据：\n' + ctx });
+      if (ctx) msgs.push({ role: 'system', content: '当前讨论股票的真实数据：\n' + ctx });
       const pc = AI.pageCtx ? AI.pageCtx() : '';
       if (pc) msgs.push({ role: 'system', content: pc });
       CH.msgs.slice(-8).forEach(m => msgs.push({ role: m.role, content: m.content }));
@@ -2151,7 +2151,7 @@
           ? h.map(k => `<button class="chip" data-act="searchHistRun" data-kw="${esc(k)}">${esc(k)}</button>`).join('')
           : '<div class="fs11 dim3" style="padding:6px 4px">暂无搜索记录</div>'}</div>`;
     };
-    const hotHTML = () => `<div class="fs11 dim3 mb8" style="padding-left:4px">热门标的（支持繁体输入）</div>
+    const hotHTML = () => `<div class="fs11 dim3 mb8" style="padding-left:4px">热门股票（支持繁体输入）</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${HOT.map(h => `<button class="chip" data-act="addHot" data-s="${h.secid}" data-n="${esc(h.name)}" data-c="${h.code}">${esc(h.name)}</button>`).join('')}</div>`;
     body.innerHTML = histHTML() + hotHTML();
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') pushSearchHist(inp.value); });
@@ -2162,7 +2162,7 @@
       let list = await api.suggest(kw);
       const simp = t2s(kw);
       if (!list.length && simp !== kw) list = await api.suggest(simp);
-      if (!list.length) { body.innerHTML = emptyBox('没找到相关标的', '试试完整代码或名称（繁体已自动转换）'); return; }
+      if (!list.length) { body.innerHTML = emptyBox('没找到相关股票', '试试完整代码或名称（繁体已自动转换）'); return; }
       body.innerHTML = list.map(x => `<div class="qrow" style="margin-bottom:8px" data-act="stock" data-s="${x.secid}" data-n="${esc(x.name)}" data-c="${esc(x.code)}">
         <div style="flex:1;min-width:0"><div class="qname">${esc(x.name)} ${mkTag(x.mk)}</div><div class="qcode">${esc(x.code)} · ${esc(x.type || '')}</div></div>
         <div class="li-arrow">${ic('right', 16)}</div></div>`).join('') +
@@ -2606,6 +2606,28 @@
     });
   })();
 
+  /* 微信读书：手机优先唤起 App，失败再落到 App Store / 网页 */
+  function openWeread(keyword) {
+    const kw = encodeURIComponent(keyword || '');
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+    if (!isMobile) { window.open('https://weread.qq.com/web/search/books?keyword=' + kw, '_blank'); return; }
+    const appUrl = 'weread://search?keyword=' + kw;
+    const webUrl = 'https://weread.qq.com/web/search/books?keyword=' + kw;
+    const storeUrl = isIOS ? 'https://apps.apple.com/cn/app/id1098642650' : 'https://app.mi.com/details?id=com.tencent.weread';
+    let left = false;
+    const onHide = () => { left = true; };
+    document.addEventListener('visibilitychange', onHide, { once: true });
+    const t = Date.now();
+    try { location.href = appUrl; } catch (e) { }
+    setTimeout(() => {
+      document.removeEventListener('visibilitychange', onHide);
+      if (left || document.hidden || Date.now() - t < 1200) return;
+      if (confirm('没安装微信读书？确定=去应用商店，取消=网页版打开')) window.location.href = storeUrl;
+      else window.open(webUrl, '_blank');
+    }, 1600);
+  }
+
   window.GY_UI = { openSheet, closeSheet, toast, go, route: () => { S.gen++; route(); } };
   window.GY_STORE = Store;
 
@@ -2845,6 +2867,7 @@
         <div style="height:6px"></div>`);
     },
     termsOpen() { go('terms'); },
+    openWeread(el, e) { if (e) e.preventDefault(); openWeread(el.dataset.k || ''); },
     stockQcc() {
       const q = S.stock && S.stock.data && S.stock.data.q;
       if (!q || !q.name) return toast('等行情加载完再点');
