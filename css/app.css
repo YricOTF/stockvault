@@ -944,3 +944,8 @@ button:active{transform:scale(.96)}
 .view>.row{row-gap:8px;margin-bottom:2px}
 .kb-card{padding:14px 10px}
 .art-foot .btn-row{gap:10px}
+
+.reader .rd-ext{display:block;margin:0 18px 10px;padding:11px 13px;border-radius:12px;text-align:center;
+  font-size:12.5px;font-weight:600;color:var(--accent);background:var(--accent-dim);
+  box-shadow:inset 0 0 0 .5px rgba(91,149,255,.3)}
+.reader .rd-ext:active{opacity:.75}
